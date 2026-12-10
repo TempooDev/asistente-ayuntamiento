@@ -67,9 +67,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         // Any OpenID Connect provider (Auth0, Keycloak, Entra ID...): see OidcSettings.
         options.Authority = OidcSettings.Authority(builder.Configuration);
         options.Audience = OidcSettings.Audience(builder.Configuration);
+        options.RequireHttpsMetadata = OidcSettings.RequireHttpsMetadata(builder.Configuration);
         options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
         {
-            RoleClaimType = OidcSettings.RolesClaim(builder.Configuration)
+            RoleClaimType = OidcSettings.RoleClaimType(builder.Configuration)
         };
 
         // SignalR sends the access token in the query string for WebSockets/SSE (every hub under /hubs)

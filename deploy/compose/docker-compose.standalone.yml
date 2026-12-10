@@ -127,6 +127,52 @@ services:
     depends_on:
       - ollama
 
+  # Local identity provider (profile "keycloak"): a Keycloak with the realm in deploy/compose/keycloak imported on
+  # first start. Meant to try the OpenID Connect integration; a production provider is the municipality's own.
+  keycloak-db:
+    image: postgres:16-alpine
+    profiles: ["keycloak"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: "${KEYCLOAK_DB_PASS:-keycloak}"
+    volumes:
+      - keycloak_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    profiles: ["keycloak"]
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    environment:
+      # No admin console user is created while KEYCLOAK_ADMIN_PASSWORD is empty.
+      KC_BOOTSTRAP_ADMIN_USERNAME: "${KEYCLOAK_ADMIN:-admin}"
+      KC_BOOTSTRAP_ADMIN_PASSWORD: "${KEYCLOAK_ADMIN_PASSWORD:-}"
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: "${KEYCLOAK_DB_PASS:-keycloak}"
+      # Public URL of the login pages (what the browser and the token issuer see). The API reaches Keycloak through
+      # the compose network (keycloak:8080) and gets the issuer from the discovery document.
+      KC_HOSTNAME: "${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}"
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./keycloak/asistente-realm.json:/opt/keycloak/data/import/asistente-realm.json:ro
+    ports:
+      - "${KEYCLOAK_PUBLISHED_PORT:-8081}:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+
   apiservice:
     build:
       context: ../..
@@ -136,9 +182,17 @@ services:
     environment:
       <<: *backend-environment
       OTEL_SERVICE_NAME: apiservice
-      Auth0__Domain: "${AUTH0_DOMAIN:?AUTH0_DOMAIN is required}"
-      Auth0__ClientId: "${AUTH0_CLIENT_ID:?AUTH0_CLIENT_ID is required}"
-      Auth0__Audience: "${AUTH0_AUDIENCE:?AUTH0_AUDIENCE is required}"
+      # Identity provider: any OpenID Connect one (see docs/oidc.md). Either the OIDC_* settings or the Auth0 ones are
+      # required; the API refuses to start in production without a provider. Empty OIDC_* values fall back to Auth0.
+      Oidc__Authority: "${OIDC_AUTHORITY:-}"
+      Oidc__Audience: "${OIDC_AUDIENCE:-}"
+      Oidc__ClientId: "${OIDC_CLIENT_ID:-}"
+      Oidc__TenantClaim: "${OIDC_TENANT_CLAIM:-}"
+      Oidc__RolesClaim: "${OIDC_ROLES_CLAIM:-}"
+      Oidc__RequireHttpsMetadata: "${OIDC_REQUIRE_HTTPS_METADATA:-true}"
+      Auth0__Domain: "${AUTH0_DOMAIN:-}"
+      Auth0__ClientId: "${AUTH0_CLIENT_ID:-}"
+      Auth0__Audience: "${AUTH0_AUDIENCE:-}"
       Auth0__ClientSecret: "${AUTH0_CLIENT_SECRET:-}"
       Kestrel__Endpoints__Http__Url: "http://+:8080"
       Kestrel__Endpoints__Http__Protocols: "Http1AndHttp2"
@@ -229,3 +283,4 @@ volumes:
   rabbitmq_data:
   objectstore_data:
   ollama_data:
+  keycloak_db_data:

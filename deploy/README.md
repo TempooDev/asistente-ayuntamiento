@@ -12,7 +12,7 @@ Three ways to run the assistant. All use the same images, variables and services
 ## Standalone Docker Compose
 
 Requirements: Docker with Compose v2, 4 vCPU and 16 GB RAM for the services and small local models (more, or a GPU, for
-larger chat models), outbound HTTPS to `boe.es` and `juntadeandalucia.es` for the daily bulletins, and an Auth0 tenant.
+larger chat models), outbound HTTPS to `boe.es` and `juntadeandalucia.es` for the daily bulletins, and an OpenID Connect provider (an Auth0 tenant, the municipality's own provider or the sample Keycloak of the compose, see [docs/oidc.md](../docs/oidc.md)).
 
 ```bash
 cp deploy/compose/.env.example deploy/compose/.env    # fill in the required values
@@ -24,6 +24,7 @@ docker compose -f deploy/compose/docker-compose.standalone.yml --env-file deploy
 - `COMPOSE_PROFILES=local-models` runs Ollama in the compose and pulls the configured models: no query leaves the server.
   Without it, set `AI_CHAT_PROVIDER`/`AI_EMBEDDINGS_PROVIDER` (`google`, `openai`, `openrouter`) and their keys, or point
   `OLLAMA_ENDPOINT` to an Ollama server on the private network.
+- `COMPOSE_PROFILES=keycloak` (comma-separated with `local-models`) also starts a Keycloak with a sample realm to try OpenID Connect without Auth0; the UI still signs in with Auth0 only.
 - The ApiService applies the database migrations and creates the bucket on startup.
 - `CHAT_RETENTION_DAYS` deletes inactive chat history after that many days (0 keeps it).
 

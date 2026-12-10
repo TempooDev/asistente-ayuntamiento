@@ -1,3 +1,5 @@
+using Microsoft.IdentityModel.JsonWebTokens;
+
 namespace AsistenteAyuntamiento.ApiService.Security;
 
 /// <summary>
@@ -11,6 +13,7 @@ public static class OidcSettings
     public const string AudienceKey = "Oidc:Audience";
     public const string TenantClaimKey = "Oidc:TenantClaim";
     public const string RolesClaimKey = "Oidc:RolesClaim";
+    public const string RequireHttpsMetadataKey = "Oidc:RequireHttpsMetadata";
 
     /// <summary>Claim that carries the tenant when none is configured (the Auth0 Organization id).</summary>
     public const string DefaultTenantClaim = "org_id";
@@ -41,6 +44,24 @@ public static class OidcSettings
     /// </summary>
     public static string RolesClaim(IConfiguration configuration) =>
         FirstNonBlank(configuration[RolesClaimKey]) ?? $"{configuration["Auth0:CustomClaimsNamespace"]}/roles";
+
+    /// <summary>
+    /// Role claim type as it appears on the validated identity. The bearer handler maps well-known short claim names to
+    /// long URIs (<c>roles</c> becomes <c>.../identity/claims/role</c>), so a plain <c>roles</c> claim has to be looked up
+    /// by the mapped name; a namespaced claim (Auth0) is not mapped and stays as configured.
+    /// </summary>
+    public static string RoleClaimType(IConfiguration configuration)
+    {
+        var claim = RolesClaim(configuration);
+        return JsonWebTokenHandler.DefaultInboundClaimTypeMap.TryGetValue(claim, out var mapped) ? mapped : claim;
+    }
+
+    /// <summary>
+    /// Whether the discovery document must be fetched over HTTPS (default). Only a local or in-cluster provider
+    /// over plain HTTP (a Keycloak in the compose) should turn it off.
+    /// </summary>
+    public static bool RequireHttpsMetadata(IConfiguration configuration) =>
+        !bool.TryParse(configuration[RequireHttpsMetadataKey], out var value) || value;
 
     private static string? FirstNonBlank(params string?[] values) =>
         values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();

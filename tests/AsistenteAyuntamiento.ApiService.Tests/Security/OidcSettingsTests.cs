@@ -46,4 +46,24 @@ public class OidcSettingsTests
         Assert.Null(OidcSettings.Audience(config));
         Assert.Equal("org_id", OidcSettings.TenantClaim(config));
     }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData("", true)]
+    [InlineData("nonsense", true)]
+    [InlineData("true", true)]
+    [InlineData("false", false)]
+    public void Https_metadata_is_required_unless_explicitly_disabled(string? value, bool expected)
+    {
+        var config = Config(("Oidc:RequireHttpsMetadata", value));
+
+        Assert.Equal(expected, OidcSettings.RequireHttpsMetadata(config));
+    }
+
+    [Fact]
+    public void A_short_roles_claim_is_looked_up_by_the_name_the_bearer_handler_maps_it_to()
+    {
+        Assert.Equal(System.Security.Claims.ClaimTypes.Role, OidcSettings.RoleClaimType(Config(("Oidc:RolesClaim", "roles"))));
+        Assert.Equal("https://ns/roles", OidcSettings.RoleClaimType(Config(("Auth0:CustomClaimsNamespace", "https://ns"))));
+    }
 }
