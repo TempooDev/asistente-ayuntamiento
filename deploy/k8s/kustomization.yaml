@@ -11,17 +11,18 @@ resources:
   - configmap.yaml
   - data-services.yaml
   - app-services.yaml
+  - network-policies.yaml
   - ingress.yaml
 images:
   - name: asistente/apiservice
     newName: ghcr.io/tempoodev/asistente-ayuntamiento-asistenteayuntamiento-apiservice
-    newTag: latest
+    newTag: latest # pin a "sha-xxxxxxx" tag published by CI
   - name: asistente/worker
     newName: ghcr.io/tempoodev/asistente-ayuntamiento-asistenteayuntamiento-worker
-    newTag: latest
+    newTag: latest # pin a "sha-xxxxxxx" tag published by CI
   - name: asistente/gateway
     newName: ghcr.io/tempoodev/asistente-ayuntamiento-asistenteayuntamiento-gateway
-    newTag: latest
+    newTag: latest # pin a "sha-xxxxxxx" tag published by CI
   - name: asistente/go-scraper
     newName: ghcr.io/tempoodev/asistente-ayuntamiento-go-scraper
-    newTag: latest
+    newTag: latest # pin a "sha-xxxxxxx" tag published by CI

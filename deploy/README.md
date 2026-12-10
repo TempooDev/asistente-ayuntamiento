@@ -6,7 +6,8 @@ Three ways to run the assistant. All use the same images, variables and services
 |---|---|---|
 | Dokploy (current production) | `docker-compose.yml` at the repository root, `docs/deploy-dokploy.md` | A VPS with Dokploy, images from GHCR, PostgreSQL managed by Dokploy, documents in Cloudflare R2 |
 | Standalone Docker Compose | `deploy/compose/` | One server (a municipal server or an EU cloud VM) with only Docker: everything runs on it, images are built from source |
-| Kubernetes | `deploy/k8s/` | A cluster; object storage is external (R2, S3, MinIO) |
+| Kubernetes (Kustomize) | `deploy/k8s/` | A cluster; object storage is external (R2, S3, MinIO) |
+| Kubernetes (Helm) | `deploy/helm/asistente-ayuntamiento/` | The same stack as a chart with values: image tags, external data services, existing Secret, Ingress, network policies |
 
 ## Standalone Docker Compose
 
@@ -35,9 +36,40 @@ kubectl apply -n asistente-ayuntamiento -f secret.yaml
 kubectl apply -k deploy/k8s
 ```
 
-Edit `configmap.yaml` (models, bulletins, retention), the Ingress host and the image tags in `kustomization.yaml`.
+Edit `configmap.yaml` (models, bulletins, retention, query rate limit), the Ingress host and TLS secret, and the image tags in
+`kustomization.yaml` (pin a `sha-xxxxxxx` tag published by CI instead of `latest`).
 The manifests mirror the compose files: single replicas, StatefulSets with volumes for PostgreSQL, Qdrant and
-RabbitMQ, and external object storage. They have not been run against a cluster yet.
+RabbitMQ, and external object storage.
+
+CI checks that they render and are valid Kubernetes (`kubectl kustomize | kubeconform`); they have not been run
+against a live cluster yet. What they set for security:
+
+- Every application pod runs as non-root with no privilege escalation, no Linux capabilities, the runtime default
+  seccomp profile and no ServiceAccount token. The Go scraper also has a read-only root filesystem; the .NET images
+  keep a writable one because the runtime writes to `/tmp`.
+- Memory requests equal limits; there is no CPU limit on purpose (it throttles the .NET thread pool).
+- `network-policies.yaml` closes the namespace to ingress traffic and opens only the paths the services use. Egress is
+  open (model providers, Auth0, object storage and the bulletin sites). It needs a CNI that enforces NetworkPolicy.
+- The Ingress terminates TLS (`asistente-tls` secret, for example issued by cert-manager) and limits the request body.
+  The Gateway adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and, for
+  HTTPS requests, `Strict-Transport-Security`. It sets no `Content-Security-Policy` yet: that needs a policy tested
+  against the real UI build (Auth0, Faro).
+- `POST /api/v1/query` allows 30 requests per minute and user (`RateLimit__Query__PermitsPerMinute`, 0 = no limit) and
+  answers 429 beyond that.
+
+## Helm
+
+```bash
+helm install asistente deploy/helm/asistente-ayuntamiento -n asistente-ayuntamiento --create-namespace   -f my-values.yaml
+```
+
+`my-values.yaml` (keep it out of git) must give the four generated secrets (`secrets.postgres.password`,
+`secrets.rabbitmqPassword`, `secrets.qdrantApiKey`, `secrets.internalGrpcKey`; `openssl rand -hex 32`), the
+object storage (`secrets.blob.*`), Auth0 (`secrets.auth0.*`), the model keys (`secrets.ai.*`), `ingress.host` and
+`global.imageTag`. Or create the Secret yourself and set `secrets.existingSecret` (it needs every key of
+`templates/secret.yaml`). Set `postgres.enabled`, `qdrant.enabled` or `rabbitmq.enabled` to `false` and
+`<service>.host` to use an external instance. The chart renders the same objects as `deploy/k8s`; CI lints it and
+validates what it renders.
 
 ## Building the images
 
@@ -49,5 +81,9 @@ docker build -f src/AsistenteAyuntamiento.Worker/Dockerfile -t asistente/worker 
 docker build -f src/AsistenteAyuntamiento.Gateway/Dockerfile -t asistente/gateway .   # includes the Angular UI
 docker build -t asistente/go-scraper src/go-scraper
 ```
+
+CI builds the four images on every push, checks that they run as non-root and scans them with Trivy (it fails on
+CRITICAL vulnerabilities that already have a fix). Dependabot proposes updates of the NuGet, npm and Go dependencies,
+the base images and the GitHub Actions every week.
 
 CI publishes the same services to GHCR with `dotnet publish -t:PublishContainer` (`.github/workflows/deploy.yml`).

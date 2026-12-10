@@ -1,0 +1,43 @@
+# Weekly dependency updates. Minor and patch updates of each ecosystem arrive as a single grouped pull request so the
+# review stays small; major updates come one by one because they usually need code changes.
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /src/AsistenteAyuntamiento.Angular
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: gomod
+    directory: /src/go-scraper
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # Base images of the Dockerfiles (one directory each).
+  - package-ecosystem: docker
+    directories:
+      - /src/AsistenteAyuntamiento.ApiService
+      - /src/AsistenteAyuntamiento.Worker
+      - /src/AsistenteAyuntamiento.Gateway
+      - /src/go-scraper
+    schedule: { interval: weekly, day: monday }

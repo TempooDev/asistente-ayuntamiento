@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Text;
+using AsistenteAyuntamiento.ApiService.Security;
 using AsistenteAyuntamiento.Application.Common.Interfaces;
 using AsistenteAyuntamiento.Application.Features.Chat;
 using Microsoft.SemanticKernel.ChatCompletion;
@@ -61,6 +62,7 @@ public static class QueryEndpoints
                 return Results.Ok(new QueryResponse(answer.ToString(), AiGenerated: true));
             })
             .RequireAuthorization()
+            .RequireRateLimiting(QueryRateLimiting.PolicyName)
             .WithTags("Query")
             .WithName("Query")
             .WithSummary("Answers a question with the RAG pipeline used by the chat")
@@ -68,6 +70,7 @@ public static class QueryEndpoints
             .Produces<QueryResponse>()
             .ProducesValidationProblem()
             .Produces(StatusCodes.Status401Unauthorized)
-            .Produces(StatusCodes.Status403Forbidden);
+            .Produces(StatusCodes.Status403Forbidden)
+            .Produces(StatusCodes.Status429TooManyRequests);
     }
 }

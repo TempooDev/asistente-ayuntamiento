@@ -1,0 +1,95 @@
+# Ingress network policies: everything in the namespace is closed by default and each service opens only the paths the
+# others use. Only the Gateway accepts traffic from outside the namespace (the Ingress controller). Egress is not
+# restricted: the services call the model providers, Auth0, the object storage and the bulletin sites.
+# They need a CNI that enforces NetworkPolicy (Calico, Cilium...); on one that does not they are ignored.
+# Kubelet probes are not affected by these policies on the common CNIs.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-from-ingress
+spec:
+  podSelector:
+    matchLabels: { app: gateway }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apiservice-from-gateway-and-scraper
+spec:
+  podSelector:
+    matchLabels: { app: apiservice }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: gateway } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    - from: [{ podSelector: { matchLabels: { app: go-scraper } } }]
+      ports: [{ port: 50051, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: go-scraper-from-apiservice
+spec:
+  podSelector:
+    matchLabels: { app: go-scraper }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: apiservice } } }]
+      ports: [{ port: 50051, protocol: TCP }, { port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-from-services
+spec:
+  podSelector:
+    matchLabels: { app: postgres }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: apiservice } }
+        - podSelector: { matchLabels: { app: worker-baseline } }
+        - podSelector: { matchLabels: { app: worker-hierarchical } }
+      ports: [{ port: 5432, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: qdrant-from-services
+spec:
+  podSelector:
+    matchLabels: { app: qdrant }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: apiservice } }
+        - podSelector: { matchLabels: { app: worker-baseline } }
+        - podSelector: { matchLabels: { app: worker-hierarchical } }
+      ports: [{ port: 6333, protocol: TCP }, { port: 6334, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-from-services
+spec:
+  podSelector:
+    matchLabels: { app: rabbitmq }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: apiservice } }
+        - podSelector: { matchLabels: { app: worker-baseline } }
+        - podSelector: { matchLabels: { app: worker-hierarchical } }
+        - podSelector: { matchLabels: { app: go-scraper } }
+      ports: [{ port: 5672, protocol: TCP }]

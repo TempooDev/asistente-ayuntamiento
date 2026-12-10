@@ -103,6 +103,31 @@ public class QueryEndpointTests
     }
 
     [Fact]
+    public async Task Limits_the_requests_per_user_and_leaves_other_users_alone()
+    {
+        var chat = new FakeChat();
+        await using var factory = new ApiFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("RateLimit:Query:PermitsPerMinute", "2");
+            builder.ConfigureTestServices(services => services.AddScoped<IAiChatService>(_ => chat));
+        });
+        HttpClient Client(string user)
+        {
+            var client = factory.CreateClient();
+            client.DefaultRequestHeaders.Add(TestAuthHandler.UserHeader, user);
+            client.DefaultRequestHeaders.Add(TestAuthHandler.OrgHeader, "org_sedella");
+            return client;
+        }
+
+        var first = Client("auth0|u1");
+        Assert.Equal(HttpStatusCode.OK, (await first.PostAsJsonAsync("/api/v1/query", new { question = "¿Plazo?" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await first.PostAsJsonAsync("/api/v1/query", new { question = "¿Plazo?" })).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await first.PostAsJsonAsync("/api/v1/query", new { question = "¿Plazo?" })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await Client("auth0|u2").PostAsJsonAsync("/api/v1/query", new { question = "¿Plazo?" })).StatusCode);
+    }
+
+    [Fact]
     public async Task Publishes_the_OpenAPI_document_with_the_query_endpoint()
     {
         var (factory, _) = Create();

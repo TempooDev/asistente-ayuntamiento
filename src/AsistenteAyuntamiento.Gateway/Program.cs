@@ -1,3 +1,4 @@
+using AsistenteAyuntamiento.Gateway;
 using AsistenteAyuntamiento.Gateway.Telemetry;
 using Scalar.AspNetCore;
 
@@ -16,6 +17,7 @@ var app = builder.Build();
 // /health and /alive in every environment, for the container and Kubernetes probes.
 app.MapHealthEndpoints();
 app.UseFaroForwarding();
+app.UseSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
 {

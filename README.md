@@ -27,7 +27,8 @@ More: [docs/architecture.md](docs/architecture.md), [docs/README.md](docs/README
 ## API
 
 - `POST /api/v1/query`: answers a question with the same pipeline as the chat, without storing history (bearer token
-  of a user in an organization).
+  of a user in an organization). Limited to 30 requests per minute and user (429 beyond that;
+  `RateLimit:Query:PermitsPerMinute`, 0 = no limit).
 - The chat UI streams over SignalR at `/hubs/chat`.
 - OpenAPI document: `/openapi/v1.json` (disable with `OpenApi:Enabled=false`), versioned in
   [docs/api/openapi.v1.json](docs/api/openapi.v1.json). A test fails when they differ; regenerate the file with

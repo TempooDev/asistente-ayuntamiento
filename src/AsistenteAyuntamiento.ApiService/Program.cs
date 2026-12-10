@@ -90,6 +90,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAppAuthorization();
+builder.Services.AddQueryRateLimiting();
 // The tenant comes from the connection user, so hub calls work with every SignalR transport.
 builder.Services.AddSignalR(options => options.AddFilter<TenantHubFilter>());
 builder.Services.AddSingleton<AsistenteAyuntamiento.Application.Common.Interfaces.INotificationService, SignalRNotificationService>();
@@ -169,6 +170,8 @@ using (var scope = app.Services.CreateScope())
 
 app.UseAuthentication();
 app.UseAuthorization();
+// After authentication, so the per-user limit of POST /api/v1/query sees the caller.
+app.UseRateLimiter();
 app.UseMiddleware<TenantRequiredMiddleware>();
 
 app.MapHub<ChatHub>("/hubs/chat");

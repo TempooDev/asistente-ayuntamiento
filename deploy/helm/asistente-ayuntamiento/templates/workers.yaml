@@ -1,0 +1,32 @@
+{{- range $mode, $name := dict "baseline" "worker-baseline" "hierarchical" "worker-hierarchical" }}
+{{- if index $.Values.workers $mode "enabled" }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "asistente.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: {{ $name }} }
+  template:
+    metadata:
+      labels: { app: {{ $name }} }
+    spec:
+      {{- include "asistente.podSpec" $ | nindent 6 }}
+      containers:
+        - name: worker
+          image: {{ include "asistente.image" (dict "root" $ "name" "worker") }}
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          {{- include "asistente.envFrom" $ | nindent 10 }}
+          env:
+            - { name: OTEL_SERVICE_NAME, value: {{ $name }} }
+            - { name: WORKER_PIPELINE_MODE, value: {{ upper $mode }} }
+            - { name: ASPNETCORE_HTTP_PORTS, value: "8080" }
+          resources: {{- toYaml $.Values.workers.resources | nindent 12 }}
+          {{- include "asistente.containerSecurity" $ | nindent 10 }}
+          livenessProbe: { httpGet: { path: /alive, port: 8080 }, initialDelaySeconds: 30, periodSeconds: 30 }
+          readinessProbe: { httpGet: { path: /health, port: 8080 }, periodSeconds: 30 }
+---
+{{- end }}
+{{- end }}

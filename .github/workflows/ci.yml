@@ -162,3 +162,79 @@ jobs:
 
       - name: Fail on drift
         run: git diff --exit-code -- src/go-scraper/internal/protos
+
+  deploy-artifacts:
+    name: Deployment files (Helm, Kustomize, Compose)
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: 'v0.8.0'
+      KUBECONFORM_SHA256: '9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883'
+      # Dummy values, only so `docker compose config` can resolve the variables marked as required.
+      POSTGRES_PASS: ci
+      RABBITMQ_PASS: ci
+      QDRANT_API_KEY: ci
+      INTERNAL_GRPC_KEY: ci
+      BLOB_ACCESS_KEY: ci
+      BLOB_SECRET_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL -o /tmp/kubeconform.tgz "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  /tmp/kubeconform.tgz" | sha256sum -c -
+          sudo tar -xzf /tmp/kubeconform.tgz -C /usr/local/bin kubeconform
+
+      # helm, kubectl and docker are preinstalled on ubuntu-latest runners.
+      - name: Kustomize manifests are valid Kubernetes
+        run: kubectl kustomize deploy/k8s | kubeconform -strict -summary
+
+      - name: Helm chart lints and renders valid Kubernetes
+        run: |
+          set_secrets="secrets.postgres.password=ci,secrets.rabbitmqPassword=ci,secrets.qdrantApiKey=ci,secrets.internalGrpcKey=ci"
+          helm lint deploy/helm/asistente-ayuntamiento --strict --set "$set_secrets"
+          helm template ci deploy/helm/asistente-ayuntamiento --set "$set_secrets" | kubeconform -strict -summary
+          # The chart can also use an existing Secret and external data services.
+          helm template ci deploy/helm/asistente-ayuntamiento \
+            --set secrets.existingSecret=mine,postgres.enabled=false,qdrant.enabled=false,rabbitmq.enabled=false \
+            | kubeconform -strict -summary
+
+      - name: Standalone Compose file resolves
+        run: docker compose -f deploy/compose/docker-compose.standalone.yml config --quiet
+
+      - name: Standalone Compose file with local models resolves
+        run: COMPOSE_PROFILES=local-models docker compose -f deploy/compose/docker-compose.standalone.yml config --quiet
+
+  images:
+    name: Docker image ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { service: apiservice, dockerfile: src/AsistenteAyuntamiento.ApiService/Dockerfile, context: . }
+          - { service: worker, dockerfile: src/AsistenteAyuntamiento.Worker/Dockerfile, context: . }
+          - { service: gateway, dockerfile: src/AsistenteAyuntamiento.Gateway/Dockerfile, context: . }
+          - { service: go-scraper, dockerfile: src/go-scraper/Dockerfile, context: src/go-scraper }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -f "${{ matrix.dockerfile }}" -t "asistente/${{ matrix.service }}:ci" "${{ matrix.context }}"
+
+      - name: The image runs as a non-root user
+        run: |
+          user=$(docker image inspect "asistente/${{ matrix.service }}:ci" --format '{{.Config.User}}')
+          echo "Image user: '$user'"
+          [ -n "$user" ] && [ "$user" != "0" ] && [ "$user" != "root" ]
+
+      # Fails on CRITICAL vulnerabilities that already have a fix; the rest is reported in the log.
+      # Pinned to the commit of the tagged release (v0.36.0): bump it deliberately, it runs with the job's permissions.
+      - name: Scan the image for vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: asistente/${{ matrix.service }}:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          vuln-type: os,library

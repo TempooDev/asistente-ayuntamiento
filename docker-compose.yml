@@ -115,6 +115,7 @@ services:
       # Days of inactivity after which chat history is deleted; 0 keeps it.
       - Chat__RetentionDays=${CHAT_RETENTION_DAYS:-0}
       - OpenApi__Enabled=${OPENAPI_ENABLED:-true}
+      - RateLimit__Query__PermitsPerMinute=${QUERY_RATE_LIMIT_PER_MINUTE:-30}
     depends_on:
       - rabbitmq
     networks:

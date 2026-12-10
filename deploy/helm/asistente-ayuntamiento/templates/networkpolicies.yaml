@@ -1,0 +1,74 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $clients := list "apiservice" "worker-baseline" "worker-hierarchical" }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  labels: {{- include "asistente.labels" . | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-from-ingress
+  labels: {{- include "asistente.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: gateway }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8080, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: apiservice-from-gateway-and-scraper
+  labels: {{- include "asistente.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: apiservice }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: gateway } } }]
+      ports: [{ port: 8080, protocol: TCP }]
+    - from: [{ podSelector: { matchLabels: { app: go-scraper } } }]
+      ports: [{ port: 50051, protocol: TCP }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: go-scraper-from-apiservice
+  labels: {{- include "asistente.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: go-scraper }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: apiservice } } }]
+      ports: [{ port: 50051, protocol: TCP }, { port: 8080, protocol: TCP }]
+{{- range $data := list (dict "name" "postgres" "ports" (list 5432) "extra" (list)) (dict "name" "qdrant" "ports" (list 6333 6334) "extra" (list)) (dict "name" "rabbitmq" "ports" (list 5672) "extra" (list "go-scraper")) }}
+{{- if index $.Values $data.name "enabled" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $data.name }}-from-services
+  labels: {{- include "asistente.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: { app: {{ $data.name }} }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range concat $clients $data.extra }}
+        - podSelector: { matchLabels: { app: {{ . }} } }
+        {{- end }}
+      ports:
+        {{- range $data.ports }}
+        - { port: {{ . }}, protocol: TCP }
+        {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

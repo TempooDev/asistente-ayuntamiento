@@ -1,0 +1,16 @@
+Asistente Ayuntamiento installed in namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+UI and API: http{{ if .Values.ingress.tlsSecretName }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+No Ingress: reach the Gateway with
+  kubectl -n {{ .Release.Namespace }} port-forward svc/gateway 8080:80
+{{- end }}
+OpenAPI document: /openapi/v1.json (disable with config.OpenApi__Enabled=false).
+
+{{- if not .Values.secrets.existingSecret }}
+The Secret was created from `secrets.*`: those values are stored in the Helm release, so keep them out of git.
+{{- end }}
+{{- if eq .Values.global.imageTag "latest" }}
+The images use the "latest" tag: set global.imageTag to a "sha-xxxxxxx" tag published by CI for a reproducible deploy.
+{{- end }}

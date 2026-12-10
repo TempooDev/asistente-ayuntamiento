@@ -1,0 +1,121 @@
+# Default values of the chart. The chart installs the same stack as deploy/k8s (Kustomize) and deploy/compose.
+# One release per namespace: the Service names (apiservice, gateway, postgres...) are fixed because the services
+# address each other by them.
+
+global:
+  # Registry and tag of the application images. Pin a "sha-xxxxxxx" tag published by CI instead of "latest".
+  imageRegistry: ghcr.io/tempoodev
+  imageTag: latest
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+images:
+  apiservice: asistente-ayuntamiento-asistenteayuntamiento-apiservice
+  worker: asistente-ayuntamiento-asistenteayuntamiento-worker
+  gateway: asistente-ayuntamiento-asistenteayuntamiento-gateway
+  goScraper: asistente-ayuntamiento-go-scraper
+
+# Non-secret settings shared by the .NET services (environment variables, same keys as deploy/k8s/configmap.yaml).
+config:
+  ASPNETCORE_ENVIRONMENT: Production
+  Ai__Chat__Provider: openrouter
+  Ai__Chat__Model: ""
+  Ai__Embeddings__Provider: openrouter
+  Ai__Embeddings__Model: ""
+  Ai__Embeddings__ChunkMaxTokens: "400"
+  Ai__Embeddings__ChunkOverlapTokens: "50"
+  Ai__Embeddings__ChunkMaxLines: "200"
+  # Ollama on the cluster or the private network, when Ai__*__Provider is "ollama".
+  ConnectionStrings__ollama: "Endpoint=http://ollama:11434"
+  # Days of inactivity after which chat history is deleted (0 keeps it).
+  Chat__RetentionDays: "90"
+  # Publish the OpenAPI document at /openapi/v1.json.
+  OpenApi__Enabled: "true"
+  # Requests per minute and user of POST /api/v1/query (0 = no limit).
+  RateLimit__Query__PermitsPerMinute: "30"
+  SCRAPE_SCHEDULED_PROVIDERS: "BOE,BOJA"
+  OTEL_EXPORTER_OTLP_ENDPOINT: ""
+
+# Secrets. Either let the chart create the Secret from these values (they end up in the release, so prefer
+# --set-file or a values file kept out of git) or create it yourself and name it in existingSecret: it must then contain
+# every key of templates/secret.yaml.
+secrets:
+  existingSecret: ""
+  postgres: { db: asistente, user: asistente, password: "" }
+  # Generate each with: openssl rand -hex 32 (hex avoids characters that break the connection strings).
+  rabbitmqPassword: ""
+  qdrantApiKey: ""
+  internalGrpcKey: ""
+  ai: { chatApiKey: "", embeddingsApiKey: "" }
+  # S3-compatible storage (R2, S3, MinIO): the cluster does not run one.
+  blob: { endpoint: "", accessKeyId: "", secretAccessKey: "", bucketName: asistente-documents }
+  # One Auth0 Organization per municipality or public body (tenant).
+  auth0: { domain: "", clientId: "", clientSecret: "", audience: "" }
+
+# Data services. Each runs as a single-replica StatefulSet with its own volume. Disable one to use an external
+# instance: its connection string is then built from `host` (the Secret holds the credentials).
+postgres:
+  enabled: true
+  host: postgres
+  image: pgvector/pgvector:pg16
+  storage: 10Gi
+  storageClassName: ""
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 2Gi }
+qdrant:
+  enabled: true
+  host: qdrant
+  image: qdrant/qdrant:v1.19.2
+  storage: 20Gi
+  storageClassName: ""
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 2Gi }
+rabbitmq:
+  enabled: true
+  host: rabbitmq
+  image: rabbitmq:3.13-management-alpine
+  storage: 2Gi
+  storageClassName: ""
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1Gi }
+
+apiservice:
+  replicas: 1
+  resources:
+    requests: { cpu: 250m, memory: 768Mi }
+    limits: { memory: 768Mi }
+workers:
+  baseline:
+    enabled: true
+  hierarchical:
+    enabled: true
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits: { memory: 1Gi }
+gateway:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 192Mi }
+    limits: { memory: 256Mi }
+goScraper:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+
+ingress:
+  enabled: true
+  className: ""
+  host: asistente.example.org
+  # Name of the TLS secret for the host (for example issued by cert-manager); empty serves plain HTTP.
+  tlsSecretName: asistente-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 1m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+
+# Close the namespace to ingress traffic except the paths the services use (needs a CNI that enforces them).
+networkPolicy:
+  enabled: true

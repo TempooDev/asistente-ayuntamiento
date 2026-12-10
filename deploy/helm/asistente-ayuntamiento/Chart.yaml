@@ -1,0 +1,7 @@
+apiVersion: v2
+name: asistente-ayuntamiento
+description: RAG assistant over the Spanish official bulletins (BOE, BOJA) for local public administrations
+type: application
+version: 0.1.0
+appVersion: "latest"
+keywords: [rag, public-sector, llm, boe]

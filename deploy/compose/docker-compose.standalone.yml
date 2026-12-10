@@ -96,7 +96,7 @@ services:
   # S3-compatible object storage on the same host (RustFS, as in local development). To use an external bucket
   # (R2, S3, MinIO), set BLOB_ENDPOINT and its keys; this container then stays unused.
   objectstore:
-    image: rustfs/rustfs:${RUSTFS_TAG:-latest}
+    image: rustfs/rustfs:${RUSTFS_TAG:-1.0.7}
     restart: unless-stopped
     environment:
       RUSTFS_ACCESS_KEY: "${BLOB_ACCESS_KEY:?BLOB_ACCESS_KEY is required}"
@@ -106,7 +106,7 @@ services:
 
   # Local models (profile local-models): the chat and embedding models run on this host.
   ollama:
-    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    image: ollama/ollama:${OLLAMA_TAG:-0.40.21}
     profiles: ["local-models"]
     restart: unless-stopped
     environment:
@@ -116,7 +116,7 @@ services:
 
   # Pulls the configured models into the Ollama volume once, then exits.
   ollama-pull:
-    image: ollama/ollama:${OLLAMA_TAG:-latest}
+    image: ollama/ollama:${OLLAMA_TAG:-0.40.21}
     profiles: ["local-models"]
     restart: "no"
     environment:
@@ -153,6 +153,7 @@ services:
       # Days of inactivity after which chat history is deleted; 0 keeps it.
       Chat__RetentionDays: "${CHAT_RETENTION_DAYS:-0}"
       OpenApi__Enabled: "${OPENAPI_ENABLED:-true}"
+      RateLimit__Query__PermitsPerMinute: "${QUERY_RATE_LIMIT_PER_MINUTE:-30}"
     depends_on:
       postgres:
         condition: service_healthy
