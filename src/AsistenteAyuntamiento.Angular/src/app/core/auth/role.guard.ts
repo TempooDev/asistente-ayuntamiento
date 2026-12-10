@@ -1,8 +1,9 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { AuthService } from '@auth0/auth0-angular';
 import { map, take } from 'rxjs';
 import { AuthFacade } from './auth-facade.service';
+import { AuthSession } from './auth-session.service';
+import { AUTH_RUNTIME_CONFIG } from './auth-runtime-config';
 import { rolesFromClaims } from './auth-claims';
 
 /**
@@ -10,16 +11,17 @@ import { rolesFromClaims } from './auth-claims';
  * Users without the role go to the chat; anonymous users to the login page.
  */
 export const roleGuard: CanActivateFn = route => {
-  const auth = inject(AuthService);
+  const session = inject(AuthSession);
+  const config = inject(AUTH_RUNTIME_CONFIG);
   const facade = inject(AuthFacade);
   const router = inject(Router);
   const required: string[] = route.data['roles'] ?? [];
 
-  return auth.user$.pipe(
+  return session.user$.pipe(
     take(1),
     map(user => {
       if (!user) return router.createUrlTree(['/login']);
-      return facade.hasAnyRole(required, rolesFromClaims(user)) ? true : router.createUrlTree(['/chat']);
+      return facade.hasAnyRole(required, rolesFromClaims(user, config.rolesClaim)) ? true : router.createUrlTree(['/chat']);
     }),
   );
 };

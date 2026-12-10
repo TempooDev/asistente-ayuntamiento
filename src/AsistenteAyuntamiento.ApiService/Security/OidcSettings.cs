@@ -13,6 +13,8 @@ public static class OidcSettings
     public const string AudienceKey = "Oidc:Audience";
     public const string TenantClaimKey = "Oidc:TenantClaim";
     public const string RolesClaimKey = "Oidc:RolesClaim";
+    public const string OrganizationsClaimKey = "Oidc:OrganizationsClaim";
+    public const string ScopeKey = "Oidc:Scope";
     public const string RequireHttpsMetadataKey = "Oidc:RequireHttpsMetadata";
 
     /// <summary>Claim that carries the tenant when none is configured (the Auth0 Organization id).</summary>
@@ -44,6 +46,39 @@ public static class OidcSettings
     /// </summary>
     public static string RolesClaim(IConfiguration configuration) =>
         FirstNonBlank(configuration[RolesClaimKey]) ?? $"{configuration["Auth0:CustomClaimsNamespace"]}/roles";
+
+    /// <summary>
+    /// Claim that lists every organization the user belongs to, for a provider that signs a user in without one
+    /// (Auth0). Without <c>Oidc:OrganizationsClaim</c>, Auth0's <c>{CustomClaimsNamespace}/orgs</c>; null when neither is set.
+    /// </summary>
+    public static string? OrganizationsClaim(IConfiguration configuration)
+    {
+        var claim = FirstNonBlank(configuration[OrganizationsClaimKey]);
+        if (claim is not null)
+        {
+            return claim;
+        }
+
+        var ns = FirstNonBlank(configuration["Auth0:CustomClaimsNamespace"]);
+        return ns is null ? null : $"{ns}/orgs";
+    }
+
+    /// <summary>
+    /// Scopes the SPA asks for. Without <c>Oidc:Scope</c>, <c>openid profile email</c>, plus <c>offline_access</c> for an
+    /// Auth0-configured deployment: Auth0 only issues refresh tokens with it, while Keycloak would turn it into an
+    /// offline session that never expires.
+    /// </summary>
+    public static string Scope(IConfiguration configuration)
+    {
+        var scope = FirstNonBlank(configuration[ScopeKey]);
+        if (scope is not null)
+        {
+            return scope;
+        }
+
+        var usesAuth0 = FirstNonBlank(configuration[AuthorityKey]) is null && FirstNonBlank(configuration["Auth0:Domain"]) is not null;
+        return usesAuth0 ? "openid profile email offline_access" : "openid profile email";
+    }
 
     /// <summary>
     /// Role claim type as it appears on the validated identity. The bearer handler maps well-known short claim names to

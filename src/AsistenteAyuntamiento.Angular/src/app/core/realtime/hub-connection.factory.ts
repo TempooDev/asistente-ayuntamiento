@@ -1,8 +1,7 @@
 import { Injectable, inject } from '@angular/core';
-import { AuthService } from '@auth0/auth0-angular';
 import type { HubConnection } from '@microsoft/signalr';
-import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { AuthSession } from '../auth/auth-session.service';
 
 /** `HubConnectionState` values; compared as strings so the SignalR module is not needed at startup. */
 type HubState = 'Disconnected' | 'Connecting' | 'Connected' | 'Disconnecting' | 'Reconnecting';
@@ -64,12 +63,12 @@ export class ManagedHub {
 }
 
 /**
- * Creates one connection per hub path. Each (re)connection asks Auth0 for a fresh access token,
+ * Creates one connection per hub path. Each (re)connection asks the session for a fresh access token,
  * so automatic reconnects keep working after the original token expires.
  */
 @Injectable({ providedIn: 'root' })
 export class HubConnectionFactory {
-  private readonly auth = inject(AuthService);
+  private readonly session = inject(AuthSession);
   private readonly hubs = new Map<string, ManagedHub>();
 
   /**
@@ -83,7 +82,7 @@ export class HubConnectionFactory {
         const signalR = await import('@microsoft/signalr');
         const connection = new signalR.HubConnectionBuilder()
           .withUrl(`${environment.apiBaseUrl}${path}`, {
-            accessTokenFactory: () => firstValueFrom(this.auth.getAccessTokenSilently()),
+            accessTokenFactory: async () => (await this.session.getAccessToken()) ?? '',
           })
           .withAutomaticReconnect()
           .build();

@@ -66,4 +66,20 @@ public class OidcSettingsTests
         Assert.Equal(System.Security.Claims.ClaimTypes.Role, OidcSettings.RoleClaimType(Config(("Oidc:RolesClaim", "roles"))));
         Assert.Equal("https://ns/roles", OidcSettings.RoleClaimType(Config(("Auth0:CustomClaimsNamespace", "https://ns"))));
     }
+
+    [Fact]
+    public void Scope_asks_for_offline_access_only_when_configured_for_Auth0()
+    {
+        Assert.Equal("openid profile email offline_access", OidcSettings.Scope(Config(("Auth0:Domain", "t.eu.auth0.com"))));
+        Assert.Equal("openid profile email", OidcSettings.Scope(Config(("Oidc:Authority", "https://id.example.org/realms/a"), ("Auth0:Domain", "t.eu.auth0.com"))));
+        Assert.Equal("openid email", OidcSettings.Scope(Config(("Oidc:Scope", " openid email "))));
+    }
+
+    [Fact]
+    public void Organizations_claim_comes_from_the_setting_or_the_Auth0_namespace()
+    {
+        Assert.Equal("orgs", OidcSettings.OrganizationsClaim(Config(("Oidc:OrganizationsClaim", "orgs"), ("Auth0:CustomClaimsNamespace", "https://ns"))));
+        Assert.Equal("https://ns/orgs", OidcSettings.OrganizationsClaim(Config(("Auth0:CustomClaimsNamespace", "https://ns"))));
+        Assert.Null(OidcSettings.OrganizationsClaim(Config()));
+    }
 }

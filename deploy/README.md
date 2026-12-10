@@ -24,7 +24,7 @@ docker compose -f deploy/compose/docker-compose.standalone.yml --env-file deploy
 - `COMPOSE_PROFILES=local-models` runs Ollama in the compose and pulls the configured models: no query leaves the server.
   Without it, set `AI_CHAT_PROVIDER`/`AI_EMBEDDINGS_PROVIDER` (`google`, `openai`, `openrouter`) and their keys, or point
   `OLLAMA_ENDPOINT` to an Ollama server on the private network.
-- `COMPOSE_PROFILES=keycloak` (comma-separated with `local-models`) also starts a Keycloak with a sample realm to try OpenID Connect without Auth0; the UI still signs in with Auth0 only.
+- `COMPOSE_PROFILES=keycloak` (comma-separated with `local-models`) also starts a Keycloak with a sample realm to try OpenID Connect without Auth0; the UI signs in against any of them.
 - The ApiService applies the database migrations and creates the bucket on startup.
 - `CHAT_RETENTION_DAYS` deletes inactive chat history after that many days (0 keeps it).
 

@@ -12,11 +12,13 @@ two claims: the **tenant** (which municipality or public body the user belongs t
 | `Oidc:Audience` | Audience (`aud`) the API requires | `Auth0:Audience` |
 | `Oidc:TenantClaim` | Claim with the tenant id | `org_id` |
 | `Oidc:RolesClaim` | Top-level claim with the roles | `{Auth0:CustomClaimsNamespace}/roles` |
+| `Oidc:OrganizationsClaim` | Claim listing the user's organizations (the SPA switches a user that signed in without one) | `{Auth0:CustomClaimsNamespace}/orgs` |
+| `Oidc:Scope` | Scopes the SPA requests | `openid profile email` (plus `offline_access` for an Auth0-only configuration) |
 | `Oidc:RequireHttpsMetadata` | Fetch the discovery document over HTTPS. Set `false` only for a provider over plain HTTP inside the compose network | `true` |
 | `Oidc:ClientId` | Public client the SPA uses (returned by `GET /api/config/oidc`) | `Auth0:ClientId` |
 
 A deployment configured only with the `Auth0:*` keys keeps working unchanged. In environment variables the separator is
-`__` (`Oidc__Authority`). `GET /api/config/oidc` returns `{authority, clientId, audience, tenantClaim}` and no secret.
+`__` (`Oidc__Authority`). `GET /api/config/oidc` returns `{authority, clientId, audience, tenantClaim, rolesClaim, organizationsClaim, scope}` and no secret; the SPA builds its OpenID Connect client from it.
 
 ## What the provider must put in the token
 
@@ -57,10 +59,22 @@ federation (their Entra ID, SAML, LDAP or Cl@ve): the API sees a single issuer a
 municipality to its tenant claim. Validating tokens from several issuers directly would need per-tenant provider
 settings and issuer checks that the API does not have.
 
+## The single page application
+
+The SPA signs in with the authorization code flow and PKCE through `oidc-client-ts` (`core/auth/auth-session.service.ts`), for any provider that publishes a discovery document. It keeps the tokens in `localStorage`, renews them with the refresh token before they expire (a failed renewal ends the session), sends the access token only to `/api` and `/hubs`, and reads the roles, the tenant and the organizations from the claims named in `/api/config/oidc`.
+
+Provider-specific behaviour is limited to what a provider can answer:
+
+- `organization` and `invitation` are added to the authorization request for Auth0 Organizations; Keycloak ignores them, and its users carry the tenant as the `org_id` attribute.
+- The audience is sent as the `audience` parameter (Auth0); Keycloak takes it from its audience mapper.
+- *Reset password* in the profile page exists only with an Auth0 authority (`*.auth0.com`); other providers offer it on their login page.
+- Logout uses the provider's `end_session_endpoint` (Keycloak publishes it; Auth0 needs *OIDC RP-Initiated Logout* on the tenant). Without one, only the local session closes.
+
+With the Aspire AppHost, `dotnet run` starts Keycloak with three development users (see [setup.md](setup.md)) and no external account is needed. The Auth0 path was kept working by configuration but has only the unit tests of the client; it was not signed in against a real tenant after the change.
+
 ## Status
 
 - Backend: done. The authority, audience, tenant claim and roles claim are configurable. A short roles claim such as `roles` is looked up under the name .NET maps it to (`OidcSettings.RoleClaimType`); without that the roles were silently ignored.
-- Single page application: still uses the Auth0 SDK (`@auth0/auth0-angular`). Replacing it with a generic OIDC client
-  is the next step; until then the UI only signs in against Auth0, so the Keycloak above can be exercised with tokens (curl, tests) but not yet from the login page.
+- Single page application: signs in through a generic OpenID Connect client (see above).
 - Database: the user id column is named `Auth0UserId` but holds the `sub` of any provider. With a single issuer that
   is enough; identities from several issuers would need `(issuer, sub)`.

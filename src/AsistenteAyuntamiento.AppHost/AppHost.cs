@@ -1,15 +1,43 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
-// ── Auth0 secrets ─────────────────────────────────────────────────────────────
-// Stored in user-secrets on AppHost (dev) or an external secrets store (prod).
+// ── Identity provider ─────────────────────────────────────────────────────────
+// Local runs use a Keycloak container (the realm of deploy/compose/keycloak plus three development users), so signing
+// in needs no external account. Publishing, or Auth:UseAuth0=true locally, uses an Auth0 tenant instead; its values are
+// stored in user-secrets on AppHost (dev) or an external secrets store (prod):
+// dotnet user-secrets set "Auth:UseAuth0" "true"                 --project src/AsistenteAyuntamiento.AppHost
 // dotnet user-secrets set "Parameters:auth0-domain"         "..." --project src/AsistenteAyuntamiento.AppHost
 // dotnet user-secrets set "Parameters:auth0-client-id"      "..." --project src/AsistenteAyuntamiento.AppHost
 // dotnet user-secrets set "Parameters:auth0-client-secret"  "..." --project src/AsistenteAyuntamiento.AppHost
-var auth0Domain = builder.AddParameter("auth0-domain", secret: false);
-var auth0ClientId = builder.AddParameter("auth0-client-id", secret: false);
-var auth0ClientSecret = builder.AddParameter("auth0-client-secret", secret: true);
+// dotnet user-secrets set "Parameters:auth0-audience"       "..." --project src/AsistenteAyuntamiento.AppHost
+var useAuth0 = !builder.ExecutionContext.IsRunMode || string.Equals(builder.Configuration["Auth:UseAuth0"], "true", StringComparison.OrdinalIgnoreCase);
+
+IResourceBuilder<KeycloakResource>? keycloak = null;
+IResourceBuilder<ParameterResource>? auth0Domain = null, auth0ClientId = null, auth0ClientSecret = null, auth0Audience = null;
+if (useAuth0)
+{
+    auth0Domain = builder.AddParameter("auth0-domain", secret: false);
+    auth0ClientId = builder.AddParameter("auth0-client-id", secret: false);
+    auth0ClientSecret = builder.AddParameter("auth0-client-secret", secret: true);
+    auth0Audience = builder.AddParameter("auth0-audience", secret: false);
+}
+else
+{
+    // Password of the development users, generated once and kept in user-secrets; the realm import reads it from the
+    // environment (${KEYCLOAK_DEV_PASSWORD}). The realm is imported on every start (no data volume), so the users are
+    // always there and nothing else persists.
+    var keycloakDevPassword = builder.AddParameter("keycloak-dev-password", new GenerateParameterDefault { MinLength = 16, Special = false }, secret: true, persist: true);
+    // Plain HTTP on localhost: the API and the browser reach the same address, with no development certificate to trust.
+#pragma warning disable ASPIRECERTIFICATES001 // evaluation API
+    keycloak = builder.AddKeycloak("keycloak", port: 8081)
+        .WithImageTag("26.8.2")
+        .WithoutHttpsCertificate()
+#pragma warning restore ASPIRECERTIFICATES001
+        .WithEnvironment("KEYCLOAK_DEV_PASSWORD", keycloakDevPassword)
+        .WithRealmImport(WriteDevelopmentRealm(builder.AppHostDirectory));
+}
 
 // ── AI configuration ─────────────────────────────────────────────────────────
 // Local runs use the Ollama container (llama3.2 + qwen3-embedding:0.6b) so development spends no provider tokens.
@@ -99,8 +127,6 @@ void WithBlobStorage(IResourceBuilder<IResourceWithEnvironment> resource)
     }
 }
 
-var auth0Audience = builder.AddParameter("auth0-audience", secret: false);
-
 var postgresServer = builder.AddPostgres("postgres", port: 5432)
     .WithImage("pgvector/pgvector")
     .WithImageTag("pg16")
@@ -157,11 +183,26 @@ var apiService = builder.AddProject<Projects.AsistenteAyuntamiento_ApiService>("
     .WithReference(qdrant)
     .WaitFor(db)
     .WaitFor(rabbitmq)
-    .WaitFor(qdrant)
-    .WithEnvironment("Auth0__Domain", auth0Domain)
-    .WithEnvironment("Auth0__ClientId", auth0ClientId)
-    .WithEnvironment("Auth0__ClientSecret", auth0ClientSecret)
-    .WithEnvironment("Auth0__Audience", auth0Audience);
+    .WaitFor(qdrant);
+
+if (keycloak is not null)
+{
+    // The API runs on the host and the browser signs in at the same address, so the issuer in the tokens is the one
+    // the API reads from the discovery document. The realm is plain HTTP: the metadata check is off.
+    apiService.WaitFor(keycloak)
+        .WithEnvironment("Oidc__Authority", ReferenceExpression.Create($"{keycloak.GetEndpoint("http")}/realms/asistente"))
+        .WithEnvironment("Oidc__Audience", "asistente-api")
+        .WithEnvironment("Oidc__ClientId", "asistente-spa")
+        .WithEnvironment("Oidc__RolesClaim", "roles")
+        .WithEnvironment("Oidc__RequireHttpsMetadata", "false");
+}
+else
+{
+    apiService.WithEnvironment("Auth0__Domain", auth0Domain!)
+        .WithEnvironment("Auth0__ClientId", auth0ClientId!)
+        .WithEnvironment("Auth0__ClientSecret", auth0ClientSecret!)
+        .WithEnvironment("Auth0__Audience", auth0Audience!);
+}
 
 WithAi(apiService);
 WithBlobStorage(apiService);
@@ -171,24 +212,19 @@ if (string.IsNullOrEmpty(blobEndpoint))
     apiService.WaitFor(minio);
 }
 apiService.WithEnvironment("Internal__GrpcApiKey", internalGrpcKey);
-// Pipeline that answers the chat (Baseline, Hierarchical, Recursive or Semantic); unset: the Arena winner.
+// Pipeline that answers the chat (Baseline, Hierarchical, Recursive or Semantic). Hierarchical by default: it is the one
+// in production and the one the worker below ingests for. Another one with:
 // dotnet user-secrets set "Rag:ProductionPipeline" "Semantic" --project src/AsistenteAyuntamiento.AppHost
-if (builder.Configuration["Rag:ProductionPipeline"] is { Length: > 0 } productionPipeline)
-{
-    apiService.WithEnvironment("Rag__ProductionPipeline", productionPipeline);
-}
+apiService.WithEnvironment("Rag__ProductionPipeline", builder.Configuration["Rag:ProductionPipeline"] is { Length: > 0 } productionPipeline ? productionPipeline : "Hierarchical");
 
 var webfrontend = builder.AddJavaScriptApp("webfrontend", "../AsistenteAyuntamiento.Angular", "start")
     .WithHttpEndpoint(port: 4200, targetPort: 4201, env: "PORT")
     .WithExternalHttpEndpoints()
     .WithReference(apiService)
-    .WaitFor(apiService)
-    // Auth0 — injected as environment variables (Angular native NG_APP_ format)
-    .WithEnvironment("NG_APP_AUTH0_DOMAIN", auth0Domain)
-    .WithEnvironment("NG_APP_AUTH0_CLIENT_ID", auth0ClientId)
-    .WithEnvironment("NG_APP_AUTH0_AUDIENCE", auth0Audience);
+    .WaitFor(apiService);
 
-// The SPA is served as static files: it gets no database or storage credentials.
+// The SPA is served as static files: it gets no database or storage credentials, and it reads the identity provider
+// from the API (/api/config/oidc).
 
 var gateway = builder.AddProject<Projects.AsistenteAyuntamiento_Gateway>("gateway")
     .WithExternalHttpEndpoints()
@@ -217,16 +253,25 @@ goScraper.WithEnvironment("INTERNAL_GRPC_KEY", internalGrpcKey);
 
 apiService.WithEnvironment("GoScraper__GrpcUrl", goScraper.GetEndpoint("grpc"));
 
-// One Worker per ingestion pipeline (WORKER_PIPELINE_MODE). Recursive and semantic are the chunking study variants:
-// they only consume what the administrator enqueues to them (eval/README.md).
-foreach (var (name, mode) in new[]
+// One Worker per ingestion pipeline (WORKER_PIPELINE_MODE). Only the hierarchical one runs by default: it is the one
+// that answers the chat in production (thesis, chapter 7). The others (BASELINE for the Arena's plain side, RECURSIVE and
+// SEMANTIC for the chunking study, which only consume what the administrator enqueues to them, eval/README.md) are
+// started by listing them:
+// dotnet user-secrets set "Rag:Workers" "HIERARCHICAL,BASELINE" --project src/AsistenteAyuntamiento.AppHost
+string[] knownWorkerModes = ["BASELINE", "HIERARCHICAL", "RECURSIVE", "SEMANTIC"];
+var workerModes = (builder.Configuration["Rag:Workers"] is { Length: > 0 } configuredWorkers ? configuredWorkers : "HIERARCHICAL")
+    .Split([',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(mode => mode.ToUpperInvariant())
+    .Distinct()
+    .ToArray();
+if (workerModes.Except(knownWorkerModes).ToArray() is { Length: > 0 } unknownModes)
 {
-    ("worker-baseline", "BASELINE"),
-    ("worker-hierarchical", "HIERARCHICAL"),
-    ("worker-recursive", "RECURSIVE"),
-    ("worker-semantic", "SEMANTIC"),
-})
+    throw new InvalidOperationException($"Rag:Workers has unknown modes: {string.Join(", ", unknownModes)}. Known: {string.Join(", ", knownWorkerModes)}.");
+}
+
+foreach (var mode in workerModes)
 {
+    var name = $"worker-{mode.ToLowerInvariant()}";
     var worker = builder.AddProject<Projects.AsistenteAyuntamiento_Worker>(name)
         // Health endpoints only; each replica gets its own port.
         .WithHttpEndpoint()
@@ -309,4 +354,44 @@ builder.AddProject<Projects.AsistenteAyuntamiento_Evaluation>("evaluation-import
     .WaitFor(db);
 
 builder.Build().Run();
+
+// The realm shipped for the compose, adapted to the local run: the redirect addresses of the SPA behind the gateway and
+// the dev server, plus three development users whose password comes from the KEYCLOAK_DEV_PASSWORD placeholder.
+// Written under obj/ so the repository file stays free of users and local addresses.
+static string WriteDevelopmentRealm(string appHostDirectory)
+{
+    var source = Path.GetFullPath(Path.Combine(appHostDirectory, "..", "..", "deploy", "compose", "keycloak", "asistente-realm.json"));
+    var realm = JsonNode.Parse(File.ReadAllText(source))!.AsObject();
+
+    // 4200: the dev server behind Aspire; 4201: `npm start` on its own; 5106 and 7092: the gateway.
+    string[] origins = ["http://localhost:4200", "http://localhost:4201", "http://localhost:5106", "https://localhost:7092"];
+    var client = realm["clients"]!.AsArray().Single(c => c!["clientId"]!.GetValue<string>() == "asistente-spa")!.AsObject();
+    client["redirectUris"] = new JsonArray(origins.Select(o => (JsonNode)JsonValue.Create($"{o}/*")!).ToArray());
+    client["webOrigins"] = new JsonArray(origins.Select(o => (JsonNode)JsonValue.Create(o)!).ToArray());
+    client["attributes"]!["post.logout.redirect.uris"] = string.Join("##", origins.Select(o => $"{o}/*"));
+
+    static JsonObject User(string username, params string[] roles) => new()
+    {
+        ["username"] = username,
+        ["email"] = $"{username}@example.org",
+        ["firstName"] = char.ToUpperInvariant(username[0]) + username[1..],
+        ["lastName"] = "Demo",
+        ["enabled"] = true,
+        ["emailVerified"] = true,
+        ["attributes"] = new JsonObject { ["org_id"] = new JsonArray("org_demo") },
+        ["credentials"] = new JsonArray(new JsonObject { ["type"] = "password", ["value"] = "${KEYCLOAK_DEV_PASSWORD}", ["temporary"] = false }),
+        ["realmRoles"] = new JsonArray(roles.Select(r => (JsonNode)JsonValue.Create(r)!).ToArray()),
+    };
+
+    realm["users"] = new JsonArray(
+        User("admin", "admin-plataforma", "admin-organizacion"),
+        User("alcalde", "admin-organizacion"),
+        User("funcionario"));
+
+    var directory = Path.Combine(appHostDirectory, "obj", "keycloak");
+    Directory.CreateDirectory(directory);
+    var target = Path.Combine(directory, "asistente-realm.json");
+    File.WriteAllText(target, realm.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    return target;
+}
 

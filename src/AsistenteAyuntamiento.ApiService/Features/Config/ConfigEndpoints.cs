@@ -18,7 +18,7 @@ public static class ConfigEndpoints
         });
 
         // Provider-neutral settings for an OpenID Connect client: the issuer, the public client, the audience and
-        // the claim that carries the tenant. No secret is returned.
+        // the claims that carry the tenant and the roles. No secret is returned.
         app.MapGet("/api/config/oidc", (IConfiguration config) =>
         {
             return Results.Ok(new
@@ -26,7 +26,10 @@ public static class ConfigEndpoints
                 Authority = OidcSettings.Authority(config) ?? "",
                 ClientId = config["Oidc:ClientId"] ?? config["Auth0:ClientId"] ?? "",
                 Audience = OidcSettings.Audience(config) ?? "",
-                TenantClaim = OidcSettings.TenantClaim(config)
+                TenantClaim = OidcSettings.TenantClaim(config),
+                RolesClaim = OidcSettings.RolesClaim(config),
+                OrganizationsClaim = OidcSettings.OrganizationsClaim(config) ?? "",
+                Scope = OidcSettings.Scope(config)
             });
         });
     }
