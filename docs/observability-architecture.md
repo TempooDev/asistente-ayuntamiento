@@ -80,6 +80,7 @@ Every LLM call records these metrics. That covers the chat (baseline, hierarchic
 | `gen_ai.client.inference.usage.output_tokens` | counter | `{token}` | |
 | `app.llm.time_to_first_token` | histogram | s | streamed calls, measured in the API |
 | `app.llm.cost` | counter | EUR | from the `Ai:Pricing` table |
+| `app.llm.cache.requests` | counter | `{request}` | `app.cache.layer` (`query_expansion`) and `app.cache.result` (`hit` or `miss`); see [LLM cache](#llm-cache) |
 
 - **Attributes:**
   - GenAI conventions: `gen_ai.operation.name=chat`, `gen_ai.provider.name` (`openai`, `gcp.gemini`, `openrouter`, `ollama`) and `gen_ai.request.model`.
@@ -216,3 +217,13 @@ Checked locally against a fake gateway: session, view, a single error and the `t
 ## TempooAnalytics (blocked)
 
 Tasks 4.x–5.x are blocked until its SDK or API exists. Planned variables: `TEMPOOANALYTICS_API_URL` and `TEMPOOANALYTICS_API_KEY`.
+
+### LLM cache
+
+The expansion of a question into search queries (`query_expansion`) is cached, so a repeated question skips that model call. The metric `app.llm.cache.requests` gives the hit ratio: `sum(rate(app_llm_cache_requests_total{app_cache_result="hit"}[1h])) / sum(rate(app_llm_cache_requests_total[1h]))`. The key includes the conversation, so follow-ups rarely hit and the ratio mostly reflects how often first questions repeat, which is what decides whether caching whole answers would pay off.
+
+- **Key:** a hash of the platform model, the prompt template, the normalized question (case, spacing and surrounding punctuation) and the conversation. Editing the prompt invalidates its entries. The key contains no text; the text is only in the cached value.
+- **Sharing:** the entries hold no tenant data (the platform model sees only the question and the conversation), so every tenant shares them.
+- **Skipped:** the Arena and the evaluation runner bypass the cache (`LlmCallScope.BypassCache`), because a cached side would win on speed and cost without being better. A failed or unparseable expansion is never cached.
+- **Configuration:** `Ai:Cache:Enabled` (default `true`) and `Ai:Cache:QueryExpansionMinutes` (default 360).
+- **Storage:** in memory per process. With several API replicas, register an `IDistributedCache` (Redis) in the host: `HybridCache` then uses it as a second level, and the replicas share the entries.

@@ -12,6 +12,7 @@ using AsistenteAyuntamiento.Application.Features.Chat;
 using AsistenteAyuntamiento.Application.Features.Ingestion;
 using AsistenteAyuntamiento.Infrastructure.Ai;
 using AsistenteAyuntamiento.Infrastructure.Background;
+using AsistenteAyuntamiento.Infrastructure.Caching;
 using AsistenteAyuntamiento.Infrastructure.Data;
 using AsistenteAyuntamiento.Infrastructure.Data.Search;
 using AsistenteAyuntamiento.Infrastructure.Messaging;
@@ -35,6 +36,10 @@ public static class DependencyInjection
     public static IHostApplicationBuilder AddInfrastructureServices(this IHostApplicationBuilder builder)
     {
         builder.Services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
+
+        // LLM cache: in memory, plus Redis or any other IDistributedCache a host registers (shared between API replicas).
+        builder.Services.AddHybridCache();
+        builder.Services.AddSingleton<ILlmCacheStore, HybridLlmCacheStore>();
 
         // Tenant API keys are encrypted with Data Protection: the key ring lives in PostgreSQL so it survives
         // redeployments and every host (API, workers, evaluation) shares it under the same application name.

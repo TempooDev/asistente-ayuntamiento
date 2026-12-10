@@ -41,7 +41,7 @@ public sealed class HierarchicalRagPipeline(
     public async Task<RagEvaluationResult> RunForEvaluationAsync(EvaluationTurn evaluation, CancellationToken cancellationToken = default)
     {
         using var run = new EvaluationRun(Type);
-        var scope = new LlmCallScope(evaluation.TenantId, LlmPipelines.Evaluation);
+        var scope = new LlmCallScope(evaluation.TenantId, LlmPipelines.Evaluation) { BypassCache = true };
         var expandedQuery = await run.ExpandAsync(() => queryExpansionService.ExpandQueryAsync(evaluation.Question, scope, cancellationToken));
         var retrieved = await run.RetrieveAsync(() => hybridRetrievalService.RetrieveAsync(expandedQuery, RetrievalLimit, cancellationToken));
 

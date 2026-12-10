@@ -21,6 +21,9 @@ public static class GenAiTelemetry
         public const string OutputTokens = "gen_ai.client.inference.usage.output_tokens";
         public const string TimeToFirstToken = "app.llm.time_to_first_token";
         public const string Cost = "app.llm.cost";
+
+        /// <summary>Lookups of the LLM cache, by layer and result: the hit ratio is the share of calls saved.</summary>
+        public const string CacheRequests = "app.llm.cache.requests";
     }
 
     public static class Attributes
@@ -34,6 +37,8 @@ public static class GenAiTelemetry
         public const string Pipeline = "app.pipeline";
         public const string Fallback = "app.fallback";
         public const string Operation = "app.llm.operation";
+        public const string CacheLayer = "app.cache.layer";
+        public const string CacheResult = "app.cache.result";
     }
 
     public const string ChatOperation = "chat";

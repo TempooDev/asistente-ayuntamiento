@@ -55,7 +55,7 @@ public class ArenaService(
             var scopedRetrieval = scope.ServiceProvider.GetRequiredService<IHybridRetrievalService>();
             var scopedGeneration = scope.ServiceProvider.GetRequiredService<IClearLanguageGenerationService>();
 
-            return await RunHierarchicalPipelineScopedAsync(request.Query, new LlmCallScope(tenantId, LlmPipelines.Hierarchical) { UserId = userId }, scopedExpansion, scopedRetrieval, scopedGeneration, cancellationToken);
+            return await RunHierarchicalPipelineScopedAsync(request.Query, new LlmCallScope(tenantId, LlmPipelines.Hierarchical) { UserId = userId, BypassCache = true }, scopedExpansion, scopedRetrieval, scopedGeneration, cancellationToken);
         }
 
         await Task.WhenAll(baselineTask, hierarchicalTask);
