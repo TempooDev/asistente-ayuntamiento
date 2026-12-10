@@ -176,6 +176,9 @@ jobs:
       INTERNAL_GRPC_KEY: ci
       BLOB_ACCESS_KEY: ci
       BLOB_SECRET_KEY: ci
+      AUTH0_DOMAIN: ci.example.org
+      AUTH0_CLIENT_ID: ci
+      AUTH0_AUDIENCE: https://ci.example.org
     steps:
       - uses: actions/checkout@v4
 
