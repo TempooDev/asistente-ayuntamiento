@@ -1,5 +1,5 @@
 /**
- * Role values issued by Auth0 in the `{customClaimsNamespace}/roles` claim.
+ * Role values the identity provider puts in the roles claim (`rolesClaim` of /api/config/oidc).
  * Must stay in sync with `Security/AuthorizationPolicies.cs` (Roles) in the API, which enforces them.
  * Client-side guards only improve UX; authorization is decided by the server.
  */

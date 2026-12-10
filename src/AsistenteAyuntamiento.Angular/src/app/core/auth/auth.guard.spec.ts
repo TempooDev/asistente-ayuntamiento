@@ -1,24 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
-import { AuthService } from '@auth0/auth0-angular';
 import { Observable, firstValueFrom, isObservable } from 'rxjs';
-import { FakeAuthService, provideTestDependencies } from '../../../testing/test-providers';
+import { FakeAuthSession, provideTestDependencies, TEST_AUTH_CONFIG, TEST_CLAIMS } from '../../../testing/test-providers';
+import { AuthSession } from './auth-session.service';
 import { AUTH_RUNTIME_CONFIG } from './auth-runtime-config';
-import { CLAIMS } from './auth-claims';
 import { authGuard } from './auth.guard';
 
 describe('authGuard', () => {
-  let auth: FakeAuthService;
+  let auth: FakeAuthSession;
 
   function setup(configLoaded = true) {
     localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideTestDependencies(),
-        { provide: AUTH_RUNTIME_CONFIG, useValue: { domain: 'd', clientId: 'c', audience: 'a', loaded: configLoaded } },
+        { provide: AUTH_RUNTIME_CONFIG, useValue: { ...TEST_AUTH_CONFIG, loaded: configLoaded } },
       ],
     });
-    auth = TestBed.inject(AuthService) as unknown as FakeAuthService;
+    auth = TestBed.inject(AuthSession) as unknown as FakeAuthSession;
   }
 
   async function run(): Promise<boolean | UrlTree> {
@@ -45,19 +44,20 @@ describe('authGuard', () => {
 
     expect(await run()).toBe(false);
     expect(auth.loginCalls[0]).toEqual({
-      appState: { target: '/documentos' },
-      authorizationParams: { organization: 'org_A' },
+      returnTo: '/documentos',
+      organization: 'org_A',
     });
   });
 
   it('silently switches users without org_id into their first organization', async () => {
     setup();
-    auth.idTokenClaims$.next({ [CLAIMS.organizations]: [{ id: 'org_B' }, 'org_C'] });
+    auth.idTokenClaims$.next({ [TEST_CLAIMS.organizations]: [{ id: 'org_B' }, 'org_C'] });
 
     expect(await run()).toBe(false);
     expect(auth.loginCalls[0]).toEqual({
-      appState: { target: '/documentos' },
-      authorizationParams: { organization: 'org_B', prompt: 'none' },
+      returnTo: '/documentos',
+      organization: 'org_B',
+      prompt: 'none',
     });
   });
 
@@ -68,7 +68,7 @@ describe('authGuard', () => {
     expect(serialized(await run())).toBe('/error?code=NO_ORGANIZATION');
   });
 
-  it('shows an error code when the Auth0 configuration could not be loaded', async () => {
+  it('shows an error code when the identity provider configuration could not be loaded', async () => {
     setup(false);
 
     expect(serialized(await run())).toBe('/error?code=AUTH_CONFIG_UNAVAILABLE');

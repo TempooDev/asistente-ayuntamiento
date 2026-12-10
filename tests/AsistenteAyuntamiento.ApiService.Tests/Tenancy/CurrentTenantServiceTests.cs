@@ -29,6 +29,20 @@ public class CurrentTenantServiceTests
     }
 
     [Fact]
+    public void Uses_the_configured_tenant_claim()
+    {
+        var httpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("organization_id", "org_B"), new Claim(CurrentTenantService.OrgIdClaim, "ignored")], "test")),
+        };
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Oidc:TenantClaim"] = "organization_id" }).Build();
+
+        var service = new CurrentTenantService(new HttpContextAccessor { HttpContext = httpContext }, new FakeEnvironment(Environments.Production), configuration);
+
+        Assert.Equal("org_B", service.TenantId);
+    }
+
+    [Fact]
     public void Returns_null_without_organization_in_production()
     {
         Assert.Null(Create(Environments.Production, orgId: null).TenantId);

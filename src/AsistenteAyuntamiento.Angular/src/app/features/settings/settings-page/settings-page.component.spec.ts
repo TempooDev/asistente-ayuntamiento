@@ -1,7 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AuthService } from '@auth0/auth0-angular';
-import { CLAIMS } from '../../../core/auth/auth-claims';
-import { FakeAuthService, TEST_USER, provideTestDependencies } from '../../../../testing/test-providers';
+import { FakeAuthSession, TEST_USER, provideTestDependencies, TEST_CLAIMS } from '../../../../testing/test-providers';
+import { AuthSession } from '../../../core/auth/auth-session.service';
 import { SettingsPageComponent } from './settings-page.component';
 
 describe('SettingsPageComponent', () => {
@@ -22,7 +21,7 @@ describe('SettingsPageComponent', () => {
   });
 
   function tabsFor(roles: string[]): string[] {
-    (TestBed.inject(AuthService) as unknown as FakeAuthService).user$.next({ ...TEST_USER, [CLAIMS.roles]: roles });
+    (TestBed.inject(AuthSession) as unknown as FakeAuthSession).user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: roles });
     fixture.detectChanges();
     return Array.from(fixture.nativeElement.querySelectorAll('[role="tab"]')).map(t => (t as HTMLElement).textContent!.trim());
   }

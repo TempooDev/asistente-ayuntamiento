@@ -1,26 +1,25 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpBackend } from '@angular/common/http';
 import { HttpTestingController } from '@angular/common/http/testing';
-import { AuthService } from '@auth0/auth0-angular';
 import { firstValueFrom } from 'rxjs';
-import { FakeAuthService, FakeHubConnectionFactory, TEST_USER, provideTestDependencies } from '../../../testing/test-providers';
+import { FakeAuthSession, FakeHubConnectionFactory, TEST_USER, provideTestDependencies, TEST_CLAIMS } from '../../../testing/test-providers';
+import { AuthSession } from './auth-session.service';
 import { HubConnectionFactory } from '../realtime/hub-connection.factory';
 import { AuthFacade } from './auth-facade.service';
-import { CLAIMS } from './auth-claims';
 
 describe('AuthFacade', () => {
-  let auth: FakeAuthService;
+  let auth: FakeAuthSession;
   let facade: AuthFacade;
 
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({ providers: provideTestDependencies() });
-    auth = TestBed.inject(AuthService) as unknown as FakeAuthService;
+    auth = TestBed.inject(AuthSession) as unknown as FakeAuthSession;
     facade = TestBed.inject(AuthFacade);
   });
 
   it('derives roles and isAdmin from the custom claim', () => {
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['ADMIN-PLATAFORMA', 'Funcionario'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['ADMIN-PLATAFORMA', 'Funcionario'] });
     TestBed.tick();
 
     expect(facade.roles()).toEqual(['admin-plataforma', 'funcionario']);
@@ -28,19 +27,19 @@ describe('AuthFacade', () => {
   });
 
   it('separates platform and organization administrators', () => {
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['admin-plataforma'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['admin-plataforma'] });
     TestBed.tick();
     expect([facade.isPlatformAdmin(), facade.isOrganizationAdmin(), facade.isAdmin()]).toEqual([true, false, true]);
 
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['admin-organizacion'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['admin-organizacion'] });
     TestBed.tick();
     expect([facade.isPlatformAdmin(), facade.isOrganizationAdmin(), facade.isAdmin()]).toEqual([false, true, true]);
 
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['administrador'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['administrador'] });
     TestBed.tick();
     expect(facade.isAdmin()).toBe(false); // retired role
 
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['Funcionario'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['Funcionario'] });
     TestBed.tick();
     expect(facade.isAdmin()).toBe(false);
   });
@@ -49,7 +48,7 @@ describe('AuthFacade', () => {
     facade.loginWithOrg({ organization: 'org_X', invitation: 'inv_1' });
 
     expect(localStorage.getItem('last_org_id')).toBe('org_X');
-    expect(auth.loginCalls[0]).toEqual({ appState: undefined, authorizationParams: { organization: 'org_X', invitation: 'inv_1' } });
+    expect(auth.loginCalls[0]).toEqual({ organization: 'org_X', invitation: 'inv_1' });
   });
 
   it('stops the realtime hubs before logging out', async () => {
@@ -63,7 +62,7 @@ describe('AuthFacade', () => {
     await facade.logout();
 
     expect(stopped).toBe(true);
-    expect(auth.logoutCalls).toHaveLength(1);
+    expect(auth.logoutCalls).toEqual([window.location.origin]);
   });
 
   it('requests a password reset from Auth0 without the API interceptors', async () => {

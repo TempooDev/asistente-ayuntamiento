@@ -17,7 +17,7 @@ export const TELEMETRY_CONFIG_PATH = '/telemetry/config';
 const APP_NAME = 'asistente-ayuntamiento-web';
 const MAX_EARLY_ERRORS = 20;
 
-/** Removes the query string and fragment: they may hold the Auth0 `code`/`state` or search text. */
+/** Removes the query string and fragment: they may hold the OpenID Connect `code`/`state` or search text. */
 export function stripQuery(url: string): string {
   const cut = url.search(/[?#]/);
   return cut === -1 ? url : url.slice(0, cut);
@@ -100,8 +100,8 @@ export class FaroTelemetry {
           },
         }),
       ],
-      // Faro's own sends; SignalR negotiation (it carries tokens and is not a user action); Auth0.
-      ignoreUrls: [collectorUrl, /\/telemetry\//, /\/hubs\//, /auth0\.com/],
+      // Faro's own sends; SignalR negotiation (it carries tokens and is not a user action); the identity provider.
+      ignoreUrls: [collectorUrl, /\/telemetry\//, /\/hubs\//, /auth0\.com/, /\/protocol\/openid-connect\//],
       sessionTracking: { enabled: true, persistent: false, samplingRate: config.sampleRate },
       trackGeolocation: false,
       beforeSend: scrub,

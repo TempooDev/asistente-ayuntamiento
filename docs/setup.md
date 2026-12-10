@@ -32,6 +32,7 @@ Aspire descarga y arranca automáticamente los siguientes contenedores Docker en
 | **RabbitMQ** | `rabbitmq:3-management` | Broker de mensajes (pipeline de ingesta) |
 | **RustFS** | `rustfs/rustfs` | Almacenamiento S3 local (sustituye a MinIO, cuyas imágenes ya no se publican en Docker Hub) de los documentos del scraper (la API crea el bucket privado al arrancar) |
 | **Ollama** | `ollama/ollama` | Modelos de IA locales — embeddings (`qwen3-embedding:0.6b`) y LLM de fallback (`llama3.2`) |
+| **Keycloak** | `quay.io/keycloak/keycloak:26.8.2` | Proveedor de identidad OpenID Connect local (con un realm de ejemplo y tres usuarios de desarrollo); sustituye a Auth0 en local |
 
 > [!TIP]
 > La primera ejecución tarda varios minutos porque Docker descarga las imágenes y Ollama descarga los modelos. Las siguientes arrancan en segundos.
@@ -42,16 +43,20 @@ Aspire descarga y arranca automáticamente los siguientes contenedores Docker en
 
 Estos servicios **no se emulan localmente** (o tienen emulación opcional) y requieren configuración manual.
 
-#### Auth0 — Identity Provider
+#### Identidad: Keycloak en local, Auth0 u otro proveedor OpenID Connect
 
-Gestiona la autenticación OIDC/OAuth2. Se necesita una aplicación Auth0 configurada.
+**En local no hace falta ninguna cuenta**: Aspire arranca un Keycloak en `http://localhost:8081` con el realm `asistente` (el de `deploy/compose/keycloak/`) y tres usuarios de desarrollo, `admin` (`admin-plataforma` y `admin-organizacion`), `alcalde` (`admin-organizacion`) y `funcionario` (sin rol de administración), todos de la organización `org_demo`. Su contraseña la genera Aspire la primera vez y queda en los user-secrets (`Parameters:keycloak-dev-password`, también visible en el panel de Aspire). El realm se importa en cada arranque y no guarda datos entre ejecuciones. Detalles y límites en [oidc.md](oidc.md).
+
+Para probar contra un tenant de Auth0 en local, `dotnet user-secrets set "Auth:UseAuth0" "true" --project src/AsistenteAyuntamiento.AppHost` y los parámetros `auth0-*` de más abajo. Al publicar (`IsRunMode` falso) se usan siempre los parámetros de Auth0 o los `Oidc__*` del despliegue.
+
+**Auth0.** Se necesita una aplicación Auth0 configurada.
 
 1. Crear una cuenta en [auth0.com](https://auth0.com) (plan gratuito válido para dev)
 2. Crear una **Single Page Application** para el frontend y una **API** (su *Identifier* es el `audience`)
 3. Activar **Organizations** (cada organización es un tenant) y una Action que añada los roles en `https://asistente.antoniobermudez.dev/roles` (roles de administración: `admin-plataforma` para la base de conocimiento compartida y `admin-organizacion` para la organización)
 4. En *Settings* de la SPA, añadir a *Allowed Callback URLs* `http://localhost:<puerto>/callback` y a *Allowed Logout URLs* / *Allowed Web Origins* `http://localhost:<puerto>`
 
-El frontend no lleva la configuración compilada: la pide al arrancar a `GET /api/config/auth0`.
+El frontend no lleva la configuración compilada: la pide al arrancar a `GET /api/config/oidc` (autoridad, cliente público, audiencia, claims de tenant y roles y *scopes*). Con Auth0 la *Allowed Callback URL* es `/callback` y el cierre de sesión usa el `end_session_endpoint` del documento de descubrimiento (en *Advanced → OIDC RP-Initiated Logout* del tenant); si el proveedor no lo publica, el cierre de sesión solo cierra la sesión local.
 
 Credenciales a configurar (ver sección de secrets más abajo):
 
@@ -81,7 +86,7 @@ Por defecto todo funciona con Ollama local (`llama3.2` para chat y `qwen3-embedd
 
 #### Estrategias de chunking
 
-Aspire arranca cuatro workers, uno por variante RAG (`WORKER_PIPELINE_MODE`): `worker-baseline` (`BASELINE`, chunks de tamaño fijo con solapamiento), `worker-hierarchical` (`HIERARCHICAL`), y las dos variantes del estudio de chunking, `worker-recursive` (`RECURSIVE`) y `worker-semantic` (`SEMANTIC`). Las del estudio solo procesan lo que un administrador encola para ellas desde *Documentos* (o con `pipelineMode=RECURSIVE`, `SEMANTIC`, `RECURSIVE,SEMANTIC` o `ALL` en `/api/ingestion/enqueue-bulk` y `/api/ingestion/reprocess-all`); el chat sigue respondiendo con la baseline o la jerárquica.
+Hay un worker por variante RAG (`WORKER_PIPELINE_MODE`): `BASELINE` (chunks de tamaño fijo con solapamiento), `HIERARCHICAL` y las dos variantes del estudio de chunking, `RECURSIVE` y `SEMANTIC`. **En local Aspire arranca solo `worker-hierarchical`**, que es la que responde en producción (memoria, capítulo 7), y fija `Rag:ProductionPipeline=Hierarchical` para que el chat use los datos que ese worker ingiere. Para volver a lanzar otras (la básica para el lado simple de la Arena, o las del estudio): `dotnet user-secrets set "Rag:Workers" "HIERARCHICAL,BASELINE" --project src/AsistenteAyuntamiento.AppHost` (valores `BASELINE`, `HIERARCHICAL`, `RECURSIVE`, `SEMANTIC`; el nombre del recurso es `worker-<modo>`). Las del estudio solo procesan lo que un administrador encola para ellas desde *Documentos* (o con `pipelineMode=RECURSIVE`, `SEMANTIC`, `RECURSIVE,SEMANTIC` o `ALL` en `/api/ingestion/enqueue-bulk` y `/api/ingestion/reprocess-all`). Sin el worker básico, la cola `documents_to_process_baseline` acumula mensajes que nadie consume.
 
 | Ajuste | Por defecto | Para qué |
 |---|---|---|
@@ -253,9 +258,10 @@ Más detalle en [architecture.md](architecture.md).
 | Síntoma | Causa probable | Solución |
 |---|---|---|
 | `docker: Cannot connect to the Docker daemon` | Docker Desktop no está corriendo | Abrirlo y esperar a que esté activo |
-| `Auth0:Domain configuration is missing` | Secrets no configurados | Ejecutar los `dotnet user-secrets set` del paso 3 |
+| `Oidc:Authority (or Auth0:Domain) configuration is missing` | Con `Auth:UseAuth0=true` o al publicar, secrets sin configurar | Ejecutar los `dotnet user-secrets set` del paso 3 (en local por defecto se usa Keycloak y no hacen falta) |
 | El modelo de Ollama no descarga | Sin conexión a internet o poco espacio | Verificar conexión; Ollama necesita ~2-4 GB por modelo |
 | Puerto en uso al arrancar Aspire | Otro proceso ocupa el puerto | Cambiar el puerto en `Properties/launchSettings.json` del AppHost |
-| La SPA muestra «No se ha podido cargar la configuración de inicio de sesión» | La API no responde en `/api/config/auth0` o faltan `auth0-*` | Revisar que `apiservice` está en verde y los parámetros de Auth0 |
-| 403 en todas las llamadas a la API | El usuario no tiene organización (`org_id`) | Invitarle a una organización de Auth0 |
+| La SPA muestra «No se ha podido cargar la configuración de inicio de sesión» | La API no responde en `/api/config/oidc` o falta la autoridad o el cliente | Revisar que `apiservice` está en verde y, con Auth0, sus parámetros |
+| Tras iniciar sesión en Keycloak, error de redirección | La dirección de la SPA no está en el cliente `asistente-spa` | El realm de desarrollo admite `localhost:4200`, `5106` y `7092`; para otra, añadirla a *Valid redirect URIs* |
+| 403 en todas las llamadas a la API | El usuario no tiene organización (`org_id`) | Con Auth0, invitarle a una organización; con Keycloak, darle el atributo `org_id` |
 | `PRECONDITION_FAILED` al arrancar consumidores | Colas declaradas con otros argumentos | Borrar y recrear las colas (ver `docs/deploy-dokploy.md`) |

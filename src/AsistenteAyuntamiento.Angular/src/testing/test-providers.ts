@@ -2,36 +2,58 @@ import { EnvironmentProviders, Provider } from '@angular/core';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { AuthService } from '@auth0/auth0-angular';
 import { BehaviorSubject, of } from 'rxjs';
 import { HubConnectionFactory } from '../app/core/realtime/hub-connection.factory';
-import { AUTH_RUNTIME_CONFIG } from '../app/core/auth/auth-runtime-config';
+import { AUTH_RUNTIME_CONFIG, AuthRuntimeConfig } from '../app/core/auth/auth-runtime-config';
+import { AuthSession, LoginRequest } from '../app/core/auth/auth-session.service';
 
 export const TEST_USER = {
-  sub: 'auth0|test-user',
+  sub: 'test-user',
   name: 'Test User',
   email: 'test@example.com',
 };
 
-/** Minimal Auth0 `AuthService` double: an authenticated user and no-op redirects. */
-export class FakeAuthService {
+/** Claim names the test configuration uses (AUTH_RUNTIME_CONFIG below). */
+export const TEST_CLAIMS = {
+  tenant: 'org_id',
+  roles: 'https://test.asistente/roles',
+  organizations: 'https://test.asistente/orgs',
+} as const;
+
+/** Identity provider settings of the specs: an Auth0-style tenant, as the API serves them. */
+export const TEST_AUTH_CONFIG: AuthRuntimeConfig = {
+  authority: 'https://test.auth0.com/',
+  clientId: 'client',
+  audience: 'api',
+  tenantClaim: TEST_CLAIMS.tenant,
+  rolesClaim: TEST_CLAIMS.roles,
+  organizationsClaim: TEST_CLAIMS.organizations,
+  scope: 'openid profile email',
+  loaded: true,
+};
+
+/** `AuthSession` double: an authenticated user and no-op redirects. */
+export class FakeAuthSession {
   readonly isLoading$ = of(false);
   readonly isAuthenticated$ = new BehaviorSubject(true);
   readonly user$ = new BehaviorSubject<Record<string, unknown> | null>(TEST_USER);
   readonly idTokenClaims$ = new BehaviorSubject<Record<string, unknown> | null>({ org_id: 'org_test' });
-  readonly error$ = of();
-  readonly loginCalls: unknown[] = [];
-  readonly logoutCalls: unknown[] = [];
-  getAccessTokenSilently() {
-    return of('test-token');
+  readonly error$ = new BehaviorSubject<Error | null>(null);
+  readonly loginCalls: LoginRequest[] = [];
+  readonly logoutCalls: (string | undefined)[] = [];
+  getAccessToken() {
+    return Promise.resolve('test-token');
   }
-  loginWithRedirect(options?: unknown) {
-    this.loginCalls.push(options);
-    return of(undefined);
+  login(request: LoginRequest = {}) {
+    this.loginCalls.push(request);
+    return Promise.resolve();
   }
-  logout(options?: unknown) {
-    this.logoutCalls.push(options);
-    return of(undefined);
+  logout(returnTo?: string) {
+    this.logoutCalls.push(returnTo);
+    return Promise.resolve();
+  }
+  completeLogin() {
+    return Promise.resolve('/chat');
   }
 }
 
@@ -81,14 +103,14 @@ export class FakeHubConnectionFactory {
   }
 }
 
-/** Common providers for component and service specs (Auth0, HttpClient testing backend, router, SignalR). */
+/** Common providers for component and service specs (auth session, HttpClient testing backend, router, SignalR). */
 export function provideTestDependencies(): (Provider | EnvironmentProviders)[] {
   return [
     provideHttpClient(),
     provideHttpClientTesting(),
     provideRouter([]),
-    { provide: AuthService, useClass: FakeAuthService },
+    { provide: AuthSession, useClass: FakeAuthSession },
     { provide: HubConnectionFactory, useClass: FakeHubConnectionFactory },
-    { provide: AUTH_RUNTIME_CONFIG, useValue: { domain: 'test.auth0.com', clientId: 'client', audience: 'api', loaded: true } },
+    { provide: AUTH_RUNTIME_CONFIG, useValue: TEST_AUTH_CONFIG },
   ];
 }

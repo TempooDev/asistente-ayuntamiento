@@ -59,18 +59,18 @@ builder.AddNpgsqlDbContext<AppDbContext>(
     configureDbContextOptions: options => options
         .UseNpgsql(npgsqlOptions => npgsqlOptions.UseVector()));
 
-var auth0Domain = builder.Configuration["Auth0:Domain"];
-var auth0Audience = builder.Configuration["Auth0:Audience"];
 
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
-        options.Authority = $"https://{auth0Domain}/";
-        options.Audience = auth0Audience;
+        // Any OpenID Connect provider (Auth0, Keycloak, Entra ID...): see OidcSettings.
+        options.Authority = OidcSettings.Authority(builder.Configuration);
+        options.Audience = OidcSettings.Audience(builder.Configuration);
+        options.RequireHttpsMetadata = OidcSettings.RequireHttpsMetadata(builder.Configuration);
         options.TokenValidationParameters = new Microsoft.IdentityModel.Tokens.TokenValidationParameters
         {
-            RoleClaimType = $"{builder.Configuration["Auth0:CustomClaimsNamespace"]}/roles"
+            RoleClaimType = OidcSettings.RoleClaimType(builder.Configuration)
         };
 
         // SignalR sends the access token in the query string for WebSockets/SSE (every hub under /hubs)
@@ -125,7 +125,7 @@ builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document,
 {
     document.Info.Title = "Asistente Ayuntamiento API";
     document.Info.Description = "RAG assistant over Spanish official bulletins (BOE, BOJA) for local public administrations. " +
-        "Authentication: Auth0 bearer token of a user that belongs to an organization (tenant). Answers are AI-generated " +
+        "Authentication: OpenID Connect bearer token (Auth0, Keycloak...) of a user that belongs to an organization (tenant). Answers are AI-generated " +
         "and cite their official sources. The chat UI streams over SignalR at /hubs/chat; integrations use POST /api/v1/query.";
     return Task.CompletedTask;
 }));

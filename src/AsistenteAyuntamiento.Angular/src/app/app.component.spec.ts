@@ -1,20 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { AuthService } from '@auth0/auth0-angular';
-import { FakeAuthService, TEST_USER, provideTestDependencies } from '../testing/test-providers';
+import { FakeAuthSession, TEST_USER, provideTestDependencies, TEST_CLAIMS } from '../testing/test-providers';
+import { AuthSession } from './core/auth/auth-session.service';
 import { AppComponent } from './app.component';
-import { CLAIMS } from './core/auth/auth-claims';
 import { InactivityService } from './core/auth/inactivity.service';
 
 describe('AppComponent', () => {
-  let auth: FakeAuthService;
+  let auth: FakeAuthSession;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [...provideTestDependencies(), { provide: InactivityService, useValue: { start: vi.fn(), stop: vi.fn() } }],
     }).compileComponents();
-    auth = TestBed.inject(AuthService) as unknown as FakeAuthService;
+    auth = TestBed.inject(AuthSession) as unknown as FakeAuthSession;
   });
 
   function render() {
@@ -80,7 +79,7 @@ describe('AppComponent', () => {
     regular.fixture.detectChanges();
     expect(labels(regular.menu())).toEqual(['Chat', 'Perfil']);
 
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['admin-plataforma', 'admin-organizacion'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['admin-plataforma', 'admin-organizacion'] });
     regular.fixture.detectChanges();
     expect(labels(regular.menu())).toContain('Documentos');
     expect(labels(regular.el.querySelector('aside'))).toContain('Métricas');
@@ -90,12 +89,12 @@ describe('AppComponent', () => {
     const { fixture, el } = render();
     const links = () => Array.from(el.querySelector('aside')!.querySelectorAll('a')).map(a => a.querySelector('span:last-child')!.textContent!.trim());
 
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['admin-plataforma'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['admin-plataforma'] });
     fixture.detectChanges();
     expect(links()).toContain('Documentos');
     expect(links()).not.toContain('Arena (A/B)');
 
-    auth.user$.next({ ...TEST_USER, [CLAIMS.roles]: ['admin-organizacion'] });
+    auth.user$.next({ ...TEST_USER, [TEST_CLAIMS.roles]: ['admin-organizacion'] });
     fixture.detectChanges();
     expect(links()).toContain('Arena (A/B)');
     expect(links()).not.toContain('Documentos');

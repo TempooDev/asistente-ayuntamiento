@@ -42,7 +42,35 @@ public class RequiredConfigurationTests
     }
 
     [Fact]
-    public void Development_only_requires_auth0()
+    public void Generic_OIDC_settings_satisfy_the_identity_provider_requirements()
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Oidc:Authority"] = "https://id.example.org/realms/asistente",
+            ["Oidc:Audience"] = "asistente-api",
+            ["Oidc:RolesClaim"] = "roles",
+            ["Blob:Endpoint"] = "https://r2",
+            ["Blob:AccessKeyId"] = "id",
+            ["Blob:SecretAccessKey"] = "secret",
+            ["Internal:GrpcApiKey"] = "key",
+        };
+
+        Assert.Empty(RequiredConfiguration.FindMissing(Config(values), new FakeEnvironment(Environments.Production)));
+    }
+
+    [Fact]
+    public void Production_without_a_roles_claim_fails_startup()
+    {
+        var values = new Dictionary<string, string?>(CompleteProduction) { ["Auth0:CustomClaimsNamespace"] = "" };
+
+        var ex = Assert.Throws<InvalidOperationException>(() =>
+            RequiredConfiguration.Validate(Config(values), new FakeEnvironment(Environments.Production)));
+
+        Assert.Contains("Oidc:RolesClaim", ex.Message);
+    }
+
+    [Fact]
+    public void Development_only_requires_the_identity_provider()
     {
         var values = new Dictionary<string, string?> { ["Auth0:Domain"] = "d", ["Auth0:Audience"] = "a" };
 
