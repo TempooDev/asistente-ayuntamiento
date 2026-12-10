@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using AsistenteAyuntamiento.Application.Common.Prompts;
+using AsistenteAyuntamiento.Application.Features.Caching;
 using AsistenteAyuntamiento.Application.Features.Chat;
 using AsistenteAyuntamiento.Application.Features.Chat.Telemetry;
 using Microsoft.Extensions.Configuration;
@@ -16,7 +17,8 @@ public class QueryExpansionService(
     IConfiguration configuration,
     ILlmUsageMetrics usageMetrics,
     IAiCallRecorder callRecorder,
-    ILogger<QueryExpansionService> logger) : IQueryExpansionService
+    ILogger<QueryExpansionService> logger,
+    ILlmCache? cache = null) : IQueryExpansionService
 {
     private readonly IChatCompletionService _chatCompletionService = kernel.GetRequiredService<IChatCompletionService>();
     private readonly (string Provider, string Model) _model = PlatformModels.Ingestion(configuration);
@@ -28,12 +30,35 @@ public class QueryExpansionService(
     {
         try
         {
-            var prompt = string.Format(CultureInfo.InvariantCulture, PromptCatalog.QueryExpansion, userQuery, ConversationContext.Describe(previousMessages));
+            var conversation = ConversationContext.Describe(previousMessages);
 
-            var result = await _chatCompletionService.CompleteMeteredAsync(
-                prompt, _model, scope with { Operation = LlmOperations.QueryExpansion }, usageMetrics, cancellationToken, callRecorder);
+            async ValueTask<ExpandedQueryInfo> ExpandAsync(CancellationToken ct)
+            {
+                var prompt = string.Format(CultureInfo.InvariantCulture, PromptCatalog.QueryExpansion, userQuery, conversation);
+                var result = await _chatCompletionService.CompleteMeteredAsync(
+                    prompt, _model, scope with { Operation = LlmOperations.QueryExpansion }, usageMetrics, ct, callRecorder);
+                return Parse(result.Content, userQuery);
+            }
 
-            return Parse(result.Content, userQuery);
+            if (cache is null || scope.BypassCache)
+            {
+                return await ExpandAsync(cancellationToken);
+            }
+
+            // The expansion depends only on the platform model, the prompt and the text (question and conversation): no
+            // tenant data goes in, so every tenant shares the entries. A failed call throws out of the factory, is not
+            // cached and falls back below.
+            var key = LlmCacheKey.Create(LlmCacheLayers.QueryExpansion,
+                _model.Provider, _model.Model, PromptVersion, LlmCacheKey.NormalizeQuestion(userQuery), conversation);
+            var expanded = await cache.GetOrCreateAsync(LlmCacheLayers.QueryExpansion, key, ExpandAsync, cancellationToken);
+
+            // A copy: the caller owns what it gets, and the cached instance must not change under the next caller.
+            return new ExpandedQueryInfo
+            {
+                LexicalQuery = expanded.LexicalQuery,
+                SemanticQuery = expanded.SemanticQuery,
+                MunicipalityFilter = expanded.MunicipalityFilter,
+            };
         }
         catch (Exception ex)
         {
@@ -78,6 +103,8 @@ public class QueryExpansionService(
             .Select(m => m.Content)
             .Append(userQuery))
     };
+
+    private static readonly string PromptVersion = LlmCacheKey.TemplateVersion(PromptCatalog.QueryExpansion);
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 }
