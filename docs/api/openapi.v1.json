@@ -2,11 +2,23 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Asistente Ayuntamiento API",
-    "description": "RAG assistant over Spanish official bulletins (BOE, BOJA) for local public administrations. Authentication: Auth0 bearer token of a user that belongs to an organization (tenant). Answers are AI-generated and cite their official sources. The chat UI streams over SignalR at /hubs/chat; integrations use POST /api/v1/query.",
+    "description": "RAG assistant over Spanish official bulletins (BOE, BOJA) for local public administrations. Authentication: OpenID Connect bearer token (Auth0, Keycloak...) of a user that belongs to an organization (tenant). Answers are AI-generated and cite their official sources. The chat UI streams over SignalR at /hubs/chat; integrations use POST /api/v1/query.",
     "version": "1.0.0"
   },
   "paths": {
     "/api/config/auth0": {
+      "get": {
+        "tags": [
+          "AsistenteAyuntamiento.ApiService"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/config/oidc": {
       "get": {
         "tags": [
           "AsistenteAyuntamiento.ApiService"

@@ -1,3 +1,4 @@
+using AsistenteAyuntamiento.ApiService.Security;
 using AsistenteAyuntamiento.Application.Common.Interfaces;
 using Microsoft.AspNetCore.SignalR;
 
@@ -9,8 +10,10 @@ namespace AsistenteAyuntamiento.ApiService.Features.Tenants;
 /// long-polling or server-sent-events fallback (proxies that block WebSockets) it is empty and every call would
 /// fail. The connection's <see cref="HubCallerContext.User"/> exists for all transports.
 /// </summary>
-public sealed class TenantHubFilter(ICurrentTenantService tenantService) : IHubFilter
+public sealed class TenantHubFilter(ICurrentTenantService tenantService, IConfiguration configuration) : IHubFilter
 {
+    private readonly string _tenantClaim = OidcSettings.TenantClaim(configuration);
+
     public async ValueTask<object?> InvokeMethodAsync(HubInvocationContext invocationContext, Func<HubInvocationContext, ValueTask<object?>> next)
     {
         var tenantId = BindTenant(invocationContext.Context);
@@ -37,8 +40,8 @@ public sealed class TenantHubFilter(ICurrentTenantService tenantService) : IHubF
 
     private string? BindTenant(HubCallerContext context)
     {
-        // Same source as the HTTP pipeline (org_id); without it the call keeps failing closed.
-        var tenantId = context.User?.FindFirst(CurrentTenantService.OrgIdClaim)?.Value;
+        // Same source as the HTTP pipeline (the tenant claim); without it the call keeps failing closed.
+        var tenantId = context.User?.FindFirst(_tenantClaim)?.Value;
         if (string.IsNullOrEmpty(tenantId))
         {
             return null;
