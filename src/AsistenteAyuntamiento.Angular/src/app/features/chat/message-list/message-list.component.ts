@@ -49,13 +49,16 @@ export const STICK_TO_BOTTOM_PX = 150;
                   <app-arena-message [message]="msg" [canVote]="!(last && generating())" (vote)="vote.emit({ messageId: msg.id, winner: $event })" />
                 }
                 @default {
-                  <div class="chat-bubble shadow-xs assistant">
-                    <span class="sr-only">Asistente: </span>
-                    @if (msg.arenaWinner) {
-                      <div class="text-xs font-bold text-green-800 dark:text-green-300 mb-1">Ganador: {{ msg.arenaWinner }}</div>
-                    }
-                    <div class="markdown-content" [innerHTML]="msg.text | markdown"></div>
-                  </div>
+                  <!-- The store adds an empty answer when it sends; until the first chunk the waiting bubble stands for it. -->
+                  @if (msg.text || msg.arenaWinner) {
+                    <div class="chat-bubble shadow-xs assistant">
+                      <span class="sr-only">Asistente: </span>
+                      @if (msg.arenaWinner) {
+                        <div class="text-xs font-bold text-green-800 dark:text-green-300 mb-1">Ganador: {{ msg.arenaWinner }}</div>
+                      }
+                      <div class="markdown-content" [innerHTML]="msg.text | markdown"></div>
+                    </div>
+                  }
                 }
               }
             </div>
