@@ -190,7 +190,8 @@ public class ClearLanguageGenerationServiceTests
         }
 
         answer.ToString().Should().Be("Hay ayudas al alquiler.\n\n### Fuentes consultadas\n" +
-            "- [Orden de ayudas al alquiler](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-1234) (BOE-A-2026-1234)");
+            "- [Orden de ayudas al alquiler](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-1234) (BOE-A-2026-1234)\n\n" +
+            SourceCitations.BoeAttribution);
     }
 
     [Fact]

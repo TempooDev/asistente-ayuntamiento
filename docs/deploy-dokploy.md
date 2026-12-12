@@ -88,6 +88,16 @@ Asegúrate de reemplazar las siguientes palabras clave antes de desplegar:
 >
 > El ejemplo de esta página es anterior: todavía usa MinIO (cuyas imágenes ya no se pueden descargar de Docker Hub; en local se usa RustFS y en producción R2) y valores por defecto (`CLAVE_QDRANT`, `SECRETO_RABBIT`). Toma como referencia el `docker-compose.yml` del repositorio.
 
+### Retención de conversaciones y aviso del chat
+
+- La API borra las conversaciones (con sus mensajes) cuyo último mensaje tiene más de `Chat__RetentionDays` días; el valor por defecto es **15** y un valor de 0 o negativo desactiva el borrado. El proceso se ejecuta al arrancar y cada hora, y solo registra cuántas conversaciones borra.
+- El aviso del chat muestra ese número leyendo `chatRetentionDays` de `src/environments/environment*.ts`. Si se cambia `Chat__RetentionDays`, hay que cambiar también ese valor y volver a construir la SPA.
+- Las batallas de Arena (pregunta y respuestas del estudio) no entran en este borrado.
+
+### Proveedores de modelos en producción
+
+La intención es que, en producción, los modelos de chat sean **de código abierto y se ejecuten en infraestructura propia** (Ollama u otro servidor), o bien de **proveedores que se comprometan por contrato a no usar las consultas ni las respuestas para entrenar** sus modelos. Antes de configurar un proveedor externo para una organización hay que comprobar que su contrato de tratamiento de datos (artículo 28 del RGPD) lo recoge y, si el proveedor está fuera del Espacio Económico Europeo, que existe una base para la transferencia (capítulo V del RGPD). Los embeddings siguen el mismo criterio. Es una política de despliegue: la aplicación no la impone.
+
 ### Despliegue de la nueva topología de RabbitMQ (fase 3 de `audit-remediation-2026-10`)
 
 Las colas `documents_to_process_baseline` y `documents_to_process_hierarchical` pasan a declararse con argumentos de dead-letter, y se añaden las colas `.retry` y `.dlq` (ver `docs/messaging-contract.md`). RabbitMQ no permite cambiar los argumentos de una cola que ya existe: si se despliega sin recrearlas, los servicios fallan con `PRECONDITION_FAILED`. Hay que hacerlo **una sola vez**, en este orden:

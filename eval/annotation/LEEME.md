@@ -19,5 +19,5 @@ Al terminar, el acuerdo entre los dos anotadores, y el de los dos con el juez, s
 ```bash
 cd eval/ragas
 uv run python annotation_sample.py agree ../annotation/anotacion-A.csv ../annotation/anotacion-B.csv \
-  --judge ../runs/20261115-004843-sonnet ../runs/20261115-010523-sonnet ../runs/20261120-202058-sonnet
+  --judge ../runs/20261211-233023-sonnet ../runs/20261211-233400-sonnet ../runs/20261211-233932-sonnet
 ```

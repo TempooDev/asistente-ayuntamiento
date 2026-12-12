@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, output } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { DialogFocusDirective } from '../../../shared/ui/dialog-focus.directive';
 
 @Component({
@@ -26,7 +27,7 @@ import { DialogFocusDirective } from '../../../shared/ui/dialog-focus.directive'
               <h3 class="text-lg font-semibold text-gray-900 m-0">¿Qué es este Asistente?</h3>
             </div>
             <p class="text-gray-600 leading-relaxed ml-8">
-              Esta herramienta es un asistente inteligente diseñado para ayudarte a consultar documentos oficiales del ayuntamiento, incluyendo boletines como el BOE y el BOJA. Simplemente escribe tu pregunta en el chat y el asistente buscará la información relevante en la base documental.
+              Esta herramienta es un asistente inteligente diseñado para ayudarte a consultar documentos oficiales del ayuntamiento, incluyendo boletines como el BOE y el BOJA. Simplemente escribe tu pregunta en el chat y el asistente buscará la información relevante en la base documental. Es un sistema de inteligencia artificial: sus respuestas son informativas y no oficiales, así que conviene comprobarlas en el documento oficial que cita. No escribas datos personales en tus consultas; las conversaciones se conservan {{ retentionDays }} días y después se eliminan.
             </p>
           </section>
 
@@ -83,6 +84,7 @@ import { DialogFocusDirective } from '../../../shared/ui/dialog-focus.directive'
 })
 export class WelcomeGuideComponent {
   readonly dismiss = output<void>();
+  protected readonly retentionDays = environment.chatRetentionDays;
 
   close() {
     this.dismiss.emit();

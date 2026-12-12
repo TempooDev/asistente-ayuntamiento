@@ -1,0 +1,23 @@
+{
+  "run_id": "20261211-233400",
+  "started_at": "2026-12-11T23:34:00.2838767Z",
+  "finished_at": "2026-12-11T23:38:02.2289799Z",
+  "git_commit": "1fb1d34f79ad3ed02e666607ba08898c7da7ae1b",
+  "seed": 547675691,
+  "chat_provider": "ollama",
+  "chat_model": "qwen2.5:7b-instruct-q4_K_M",
+  "temperature": 0,
+  "embedding_model": "qwen3-embedding:0.6b",
+  "query_instruction": null,
+  "pipelines": [
+    "Baseline",
+    "Hierarchical",
+    "Recursive",
+    "Semantic"
+  ],
+  "question_count": 37,
+  "dataset_hash": "sha256:7c76d136e960b0dca69c3098f6b00032d9456fda8f70800e6fba39943ae55fa9",
+  "corpus_hash": "sha256:cfd035734f334009def41cabfd143b67993837794324cce25b1b70d840d2e289",
+  "ollama_endpoint": "http://localhost:11434",
+  "hardware": "RTX 5070 Ti 16 GB, Ollama, Windows"
+}

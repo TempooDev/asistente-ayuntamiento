@@ -1,7 +1,7 @@
 % ======================================================================
 % Capítulo: Estudio comparativo de fragmentación
 % Fase 4 del anteproyecto. Mediciones en TEMPO1 (RTX 5070 Ti): ejecuciones E1--E5 y sus repeticiones, detalle en el apéndice~\ref{ap:chunking}.
-% Cifras del 20/11/2026: métricas sin juez de eval/runs/*/judge_free*.csv y runs/repeats.csv; juez Claude Sonnet 5.5 en runs/*-sonnet.
+% Cifras del 12/12/2026 (segunda ejecución completa del estudio): métricas sin juez de eval/runs/*/judge_free*.csv y runs/repeats.csv; juez Claude Sonnet 5.5 en runs/*-sonnet; tablas por pregunta generadas con eval/ragas/appendix_tables.py.
 % ======================================================================
 \chapter{Estudio comparativo de fragmentación}
 \label{cap:estudio-chunking}
@@ -83,7 +83,7 @@ Modelo de chat & \texttt{qwen2.5:7b-instruct} cuantizado a 4 bits, local, temper
 Modelo de \emph{embeddings} & \texttt{qwen3-embedding:0.6b} (1.024 dimensiones) & Qwen3-Embedding-8B por OpenRouter (hasta 4.096) \\
 Recuperación de las planas & 5 fragmentos, sin umbral & 3 fragmentos con similitud mínima de 0,65 \\
 \emph{Pipeline} que responde & Las cuatro, por separado & La jerárquica, fijada por configuración \\
-\emph{Prompts} & Los de producción en E3--E5; los anteriores en las ejecuciones originales de E1--E4 & Los actuales \\
+\emph{Prompts} & Los de producción de esta versión en las cinco ejecuciones, salvo el enriquecimiento del índice jerárquico, que se hizo con la redacción anterior & Los actuales \\
 Colección & Hasta 5.994 documentos & La que se ingiere cada día \\
 \bottomrule
 \end{tabularx}
@@ -100,7 +100,7 @@ Las métricas se dividen en dos grupos. Las \textbf{principales} no llaman a nin
   \item \textbf{Abstención indebida}: proporción de preguntas con respuesta en las que la respuesta declara no tener la información, detectada con un patrón (una negación seguida de «información», «dato» o «referencia» al principio de la respuesta). En las preguntas sin respuesta, el mismo patrón mide si el sistema \textbf{reconoce que no la tiene}.
 \end{itemize}
 
-Las \textbf{secundarias} son las de RAGAS \cite{es2023ragas} y las calcula un LLM como juez: la precisión y el recall de contexto, la \textbf{fidelidad} (proporción de las afirmaciones de la respuesta que se deducen del texto entregado al modelo), la \textbf{relevancia de la respuesta} (0 si la respuesta se abstiene) y la proporción de respuestas con fidelidad inferior a 0,8. Se calculan con dos jueces: \texttt{qwen2.5:7b-instruct}, el mismo modelo que genera las respuestas, y Claude Sonnet 5.5, un modelo distinto y mayor, a través de su API (unos 0,06~USD por respuesta; 37~USD en total). Un juez que puntúa sus propias respuestas tiende a favorecerlas \cite{zheng2023judge,panickssery2024self}, así que, cuando discrepan, se toma el independiente.
+Las \textbf{secundarias} son las de RAGAS \cite{es2023ragas} y las calcula un LLM como juez: la precisión y el recall de contexto, la \textbf{fidelidad} (proporción de las afirmaciones de la respuesta que se deducen del texto entregado al modelo), la \textbf{relevancia de la respuesta} (0 si la respuesta se abstiene) y la proporción de respuestas con fidelidad inferior a 0,8. Se calculan con dos jueces: \texttt{qwen2.5:7b-instruct}, el mismo modelo que genera las respuestas, y Claude Sonnet 5.5, un modelo distinto y mayor, a través de su API (unos 0,06~USD por respuesta; 36~USD en total). Un juez que puntúa sus propias respuestas tiende a favorecerlas \cite{zheng2023judge,panickssery2024self}, así que, cuando discrepan, se toma el independiente.
 
 Todas las métricas se calculan sobre las preguntas con respuesta, salvo el reconocimiento de las preguntas sin respuesta. Las comparaciones entre la jerárquica y cada plana son pareadas por pregunta: prueba exacta de McNemar \cite{mcnemar1947} para las binarias y prueba de permutación pareada con intervalos por \emph{bootstrap} para las continuas \cite{smucker2007}. Las fórmulas y el detalle del patrón de abstención están en la sección~\ref{sec:metricas-detalle}.
 
@@ -110,7 +110,7 @@ Todas las métricas se calculan sobre las preguntas con respuesta, salvo el reco
 \subsection{Efecto del tamaño de la colección}
 \label{sec:resultados-coleccion}
 
-La figura~\ref{fig:hit-coleccion} muestra el acierto en primera posición de las cuatro variantes con las mismas 25 preguntas sobre colecciones cada vez mayores. Con 17 documentos todas aciertan siempre; con 200 apenas bajan (0,91--0,95), y con la colección completa caen a 0,55--0,73. La tabla completa de esas tres ejecuciones, con las métricas de RAGAS, está en la sección~\ref{sec:ap-qwen}.
+La figura~\ref{fig:hit-coleccion} muestra el acierto en primera posición de las cuatro variantes con las mismas 25 preguntas sobre colecciones cada vez mayores. Con 17 documentos todas aciertan siempre; con 200 bajan algo (0,86--1,00), y con la colección completa caen a 0,50--0,64. La tabla completa de esas tres ejecuciones, con las métricas de RAGAS, está en la sección~\ref{sec:ap-qwen}.
 
 \begin{figure}[htbp]
 \centering
@@ -120,20 +120,20 @@ La figura~\ref{fig:hit-coleccion} muestra el acierto en primera posición de las
   \foreach \y in {0.5,0.6,0.7,0.8,0.9,1.0} \draw (0,\y) -- (-0.04,\y) node[left] {\pgfmathprintnumber[use comma,fixed,precision=1]{\y}};
   \foreach \x/\l in {0/{C1: 17}, 1/{C2: 200}, 2/{C3: 5.994}} \draw (\x,0.5) -- (\x,0.48) node[below] {\l};
   \node at (1,0.37) {documentos en la colección};
-  \draw[thick, blue] (0,1.0) -- (1,0.91) -- (2,0.73);
-  \draw[thick, orange, dashed] (0,1.0) -- (1,0.95) -- (2,0.68);
-  \draw[thick, teal, dotted] (0,1.0) -- (1,0.95) -- (2,0.55);
-  \draw[thick, red] (0,1.0) -- (1,0.95) -- (2,0.73);
-  \foreach \p in {(0,1.0),(1,0.91),(2,0.73)} \fill[blue] \p circle (1.4pt);
-  \foreach \p in {(1,0.95),(2,0.68)} \fill[orange] \p circle (1.4pt);
-  \fill[teal] (2,0.55) circle (1.4pt);
-  \draw[red, fill=white] (2,0.73) circle (2pt);
+  \draw[thick, blue] (0,1.0) -- (1,0.86) -- (2,0.64);
+  \draw[thick, orange, dashed] (0,1.0) -- (1,0.95) -- (2,0.50);
+  \draw[thick, teal, dotted] (0,1.0) -- (1,0.86) -- (2,0.59);
+  \draw[thick, red] (0,1.0) -- (1,1.0) -- (2,0.64);
+  \foreach \p in {(0,1.0),(1,0.86),(2,0.64)} \fill[blue] \p circle (1.4pt);
+  \foreach \p in {(1,0.95),(2,0.50)} \fill[orange] \p circle (1.4pt);
+  \foreach \p in {(1,0.86),(2,0.59)} \fill[teal] \p circle (1.4pt);
+  \foreach \p in {(1,1.0),(2,0.64)} \draw[red, fill=white] \p circle (2pt);
   \foreach \c/\s/\l [count=\i] in {blue/solid/Tamaño fijo, orange/dashed/Recursiva, teal/dotted/Semántica, red/solid/Jerárquica} {
     \draw[thick, \c, \s] (2.5,1.04-0.07*\i) -- (2.65,1.04-0.07*\i);
     \node[anchor=west, font=\footnotesize] at (2.67,1.04-0.07*\i) {\l};
   }
 \end{tikzpicture}
-\caption[Acierto en primera posición frente al tamaño de la colección]{Acierto en primera posición (hit@1) con el conjunto principal frente al tamaño de la colección (E1, E2 y E3, 22 preguntas con respuesta). En C3, la de tamaño fijo y la jerárquica coinciden en 0,73.}
+\caption[Acierto en primera posición frente al tamaño de la colección]{Acierto en primera posición (hit@1) con el conjunto principal frente al tamaño de la colección (E1, E2 y la primera pasada de E3, 22 preguntas con respuesta). En C2, la de tamaño fijo y la semántica coinciden en 0,86, y en C3, la de tamaño fijo y la jerárquica en 0,64.}
 \label{fig:hit-coleccion}
 \end{figure}
 
@@ -151,29 +151,29 @@ La tabla~\ref{tab:sin-juez} resume las métricas principales de los tres conjunt
 \toprule
 & \textbf{Variante} & \textbf{hit@1} & \textbf{hit@5} & \textbf{Abstención indebida} & \textbf{Dato} & \textbf{Pasaje} \\
 \midrule
-E3 & Tamaño fijo & 0,73 & 0,82 & 0,21 & 0,62 & --- \\
-   & Recursiva   & 0,68 & 0,91 & 0,30 & 0,62 & --- \\
-   & Semántica   & 0,55 & 0,77 & 0,18 & 0,46 & --- \\
-   & Jerárquica  & 0,76 & 0,89 & 0,06 & 0,85 & --- \\
+E3 & Tamaño fijo & 0,64 & 0,77 & 0,18 & 0,54 & --- \\
+   & Recursiva   & 0,50 & 0,86 & 0,05 & 0,69 & --- \\
+   & Semántica   & 0,59 & 0,73 & 0,23 & 0,54 & --- \\
+   & Jerárquica  & 0,65 & 0,89 & 0,09 & 0,79 & --- \\
 \midrule
-E4 & Tamaño fijo & 0,58 & 0,67 & 0,42 & 0,31 & --- \\
-   & Recursiva   & 0,52 & 0,67 & 0,45 & 0,37 & --- \\
-   & Semántica   & 0,58 & 0,73 & 0,41 & 0,38 & --- \\
-   & Jerárquica  & 0,75 & 0,87 & 0,14 & 0,71 & --- \\
+E4 & Tamaño fijo & 0,45 & 0,58 & 0,37 & 0,31 & --- \\
+   & Recursiva   & 0,48 & 0,70 & 0,38 & 0,35 & --- \\
+   & Semántica   & 0,58 & 0,70 & 0,43 & 0,33 & --- \\
+   & Jerárquica  & 0,73 & 0,86 & 0,07 & 0,70 & --- \\
 \midrule
-E5 & Tamaño fijo & 0,46 & 0,78 & 0,13 & 0,60 & 0,65 \\
-   & Recursiva   & 0,58 & 0,79 & 0,18 & 0,62 & 0,69 \\
-   & Semántica   & 0,57 & 0,75 & 0,22 & 0,62 & 0,68 \\
-   & Jerárquica  & 0,65 & 0,87 & 0,05 & 0,83 & 0,82 \\
+E5 & Tamaño fijo & 0,46 & 0,75 & 0,11 & 0,62 & 0,69 \\
+   & Recursiva   & 0,54 & 0,74 & 0,15 & 0,60 & 0,68 \\
+   & Semántica   & 0,51 & 0,75 & 0,17 & 0,55 & 0,68 \\
+   & Jerárquica  & 0,61 & 0,86 & 0,04 & 0,85 & 0,82 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{Recuperación.} La jerárquica tiene el mejor hit@1 y hit@5 en la batería variada y en el conjunto generado, y en el conjunto principal empata con la de tamaño fijo. Las planas recuperan exactamente lo mismo en las tres pasadas, porque su búsqueda no usa el LLM; la jerárquica sí lo usa para reformular la consulta, y entre pasadas cambia el acierto de 3 de 22, 4 de 33 y 11 de 72 preguntas, aunque su media varía como mucho 0,06. Su ventaja en E4 y E5 aparece en las tres pasadas. En la prueba de McNemar sobre la primera pasada, sin embargo, solo algunas de sus ventajas en hit@1 son significativas (sección~\ref{sec:resultados-significacion}).
+\paragraph{Recuperación.} La jerárquica tiene el mejor hit@1 en la batería variada y en el conjunto generado (0,73 y 0,61, frente a 0,45--0,58 y 0,46--0,54) y el mejor hit@5 en los tres conjuntos (0,86--0,89, frente a 0,58--0,86); en el conjunto principal su hit@1 (0,65) es igual al de la de tamaño fijo (0,64) y superior al de la recursiva (0,50) y la semántica (0,59). Las planas recuperan exactamente lo mismo en las tres pasadas, porque su búsqueda no usa el LLM; la jerárquica sí lo usa para reformular la consulta, y entre pasadas cambia el acierto de 3 de 22, 7 de 33 y 16 de 72 preguntas, aunque su media varía como mucho 0,09. Su ventaja en E4 y E5 aparece en las tres pasadas. En la prueba de McNemar sobre la primera pasada, sin embargo, ninguna de sus ventajas en hit@1 resiste la corrección por comparaciones múltiples (sección~\ref{sec:resultados-significacion}).
 
-\paragraph{El dato en el contexto y la abstención.} La diferencia más clara no está en el documento, sino en el pasaje. Lo que recupera la jerárquica contiene el dato pedido mucho más a menudo (0,71--0,85 frente a 0,31--0,62), y el pasaje literal de la respuesta llega al modelo en el 82\,\% de las preguntas de E5, frente al 65--69\,\% de las planas. En consecuencia, se abstiene mucho menos: las planas declaran no tener la información en el 13--45\,\% de las preguntas que sí tienen respuesta, y la jerárquica en el 5--14\,\%. La lectura del contexto entregado en las abstenciones de E3 y E4 confirmó que casi nunca contenía el dato (sección~\ref{sec:comprobaciones}): no es un fallo del modelo ni de la plantilla, sino de la recuperación por fragmentos, que trae el documento correcto con el fragmento equivocado. En E4, las dos diferencias son significativas frente a las tres planas ($p \le 0{,}006$ en la abstención y $p \le 0{,}002$ en el dato); en E5, la abstención lo es frente a la recursiva y la semántica ($p \le 0{,}013$) y el pasaje frente a la de tamaño fijo y la semántica ($p \le 0{,}034$). Las dos se repiten en las tres pasadas.
+\paragraph{El dato en el contexto y la abstención.} La diferencia más clara no está en el documento, sino en el pasaje. Lo que recupera la jerárquica contiene el dato pedido mucho más a menudo (0,70--0,85 frente a 0,31--0,69), y el pasaje literal de la respuesta llega al modelo en el 82\,\% de las preguntas de E5, frente al 68--69\,\% de las planas. En consecuencia, se abstiene mucho menos en E4 y E5: las planas declaran no tener la información en el 11--43\,\% de las preguntas que sí tienen respuesta, y la jerárquica en el 4--7\,\%; en E3 la recursiva se abstiene aún menos (5\,\%, frente al 9\,\% de la jerárquica). La lectura del contexto entregado en las abstenciones mostró que casi nunca contenía el dato (sección~\ref{sec:comprobaciones}): no es un fallo del modelo ni de la plantilla, sino de la recuperación por fragmentos, que trae el documento correcto con el fragmento equivocado. En E4, las dos diferencias son significativas frente a las tres planas, también tras corregir por comparaciones múltiples ($p \le 0{,}002$ en la abstención y $p \le 0{,}001$ en el dato); en E5, lo son la abstención ($p \le 0{,}016$) y el pasaje ($p \le 0{,}015$), mientras que el dato, que solo se puede comprobar en 21 preguntas, no lo es. En E3 ninguna de las dos diferencias es significativa. La ventaja se repite en las tres pasadas.
 
-Por tipo de pregunta (E4, sección~\ref{sec:analisis-complementario}), las mayores ventajas de la jerárquica en acierto están en los documentos pequeños, donde un fragmento de las planas ya contiene el documento entero, lo que apunta a la búsqueda híbrida y a las preguntas sintéticas más que a la fragmentación. Las preguntas mixtas, que necesitan dos documentos, fallan en todas las variantes.
+Por tipo de pregunta (E4, sección~\ref{sec:analisis-complementario}), las mayores ventajas de la jerárquica en acierto están en los documentos pequeños (6 de 8 preguntas en hit@1, frente a 1--2 de 8) y en los que tienen gemelos casi idénticos (5 de 6, frente a 2--3). En los pequeños, un fragmento de las planas ya contiene el documento entero, lo que apunta a la búsqueda híbrida y a las preguntas sintéticas más que a la fragmentación. En los medianos las planas aciertan igual o más. Las preguntas mixtas, que necesitan dos documentos, fallan en todas las variantes.
 
 \subsection{Calidad de las respuestas con un juez independiente}
 \label{sec:resultados-juez}
@@ -189,52 +189,52 @@ La tabla~\ref{tab:juez-sonnet} recoge las métricas de RAGAS calculadas con Clau
 \toprule
 & \textbf{Variante} & \textbf{Recall ctx.} & \textbf{Fidelidad} & \textbf{Relevancia} & \textbf{Baja fidelidad} \\
 \midrule
-E3 & Tamaño fijo & 0,71 & 0,93 & 0,48 & 0,12 \\
-   & Recursiva   & 0,68 & 0,85 & 0,45 & 0,32 \\
-   & Semántica   & 0,55 & 0,81 & 0,41 & 0,32 \\
-   & Jerárquica  & 0,80 & 0,74 & 0,70 & 0,52 \\
+E3 & Tamaño fijo & 0,67 & 0,91 & 0,51 & 0,12 \\
+   & Recursiva   & 0,70 & 0,89 & 0,61 & 0,24 \\
+   & Semántica   & 0,57 & 0,89 & 0,54 & 0,24 \\
+   & Jerárquica  & 0,88 & 0,81 & 0,76 & 0,40 \\
 \midrule
-E4 & Tamaño fijo & 0,34 & 0,83 & 0,43 & 0,35 \\
-   & Recursiva   & 0,36 & 0,85 & 0,39 & 0,32 \\
-   & Semántica   & 0,35 & 0,84 & 0,38 & 0,38 \\
-   & Jerárquica  & 0,67 & 0,69 & 0,74 & 0,51 \\
+E4 & Tamaño fijo & 0,33 & 0,85 & 0,39 & 0,30 \\
+   & Recursiva   & 0,36 & 0,88 & 0,35 & 0,27 \\
+   & Semántica   & 0,29 & 0,84 & 0,38 & 0,35 \\
+   & Jerárquica  & 0,64 & 0,71 & 0,80 & 0,59 \\
 \midrule
-E5 & Tamaño fijo & 0,72 & 0,86 & 0,67 & 0,26 \\
-   & Recursiva   & 0,72 & 0,85 & 0,62 & 0,32 \\
-   & Semántica   & 0,69 & 0,86 & 0,61 & 0,30 \\
-   & Jerárquica  & 0,84 & 0,69 & 0,80 & 0,60 \\
+E5 & Tamaño fijo & 0,77 & 0,85 & 0,64 & 0,30 \\
+   & Recursiva   & 0,69 & 0,85 & 0,66 & 0,30 \\
+   & Semántica   & 0,65 & 0,82 & 0,59 & 0,36 \\
+   & Jerárquica  & 0,88 & 0,72 & 0,81 & 0,53 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Con el juez independiente aparece un compromiso claro. La jerárquica da respuestas más relevantes (entre 0,14 y 0,36 más por pregunta que cada plana, $p \le 0{,}02$ en los tres conjuntos), en buena parte porque se abstiene menos, pero es la \textbf{menos fiel}: entre 0,14 y 0,18 menos por pregunta en E4 y E5 ($p \le 0{,}01$ frente a cada plana) y la mitad o más de sus respuestas por debajo de 0,8, frente a un tercio de las planas. Afirma con más frecuencia cosas que no están en el texto que recibió.
+Con el juez independiente aparece un compromiso claro. La jerárquica da respuestas más relevantes (entre 0,15 y 0,45 más por pregunta que cada plana; $p \le 0{,}02$ frente a la de tamaño fijo y la semántica en E3 y frente a las tres en E4 y E5), en buena parte porque se abstiene menos, pero es la \textbf{menos fiel}: entre 0,09 y 0,16 menos por pregunta, con $p \le 0{,}009$ frente a cada plana en E4 y E5, y entre el 40 y el 59\,\% de sus respuestas por debajo de 0,8 en E3 y E4 (el 53\,\% en E5), frente a entre el 12 y el 36\,\% de las planas. Afirma con más frecuencia cosas que no están en el texto que recibió.
 
-El juez local no lo veía: con \texttt{qwen2.5:7b-instruct} la fidelidad de las cuatro variantes era parecida y ninguna diferencia resistía la corrección por comparaciones múltiples. Los dos jueces coinciden en la relevancia (correlación de Spearman de 0,85--0,94 por respuesta) y bastante en el recall de contexto (0,53--0,76), pero apenas en la fidelidad (0,19 en E3 y 0,46 en E4). La fidelidad, que es la métrica que mide las alucinaciones, era justo la que el juez local no podía estimar (sección~\ref{sec:ap-qwen}).
+El juez local no lo veía: con \texttt{qwen2.5:7b-instruct} la fidelidad de las cuatro variantes era parecida (0,69--0,79) y ninguna diferencia con la jerárquica era significativa. Los dos jueces coinciden bastante en la relevancia (correlación de Spearman de 0,56 en E3 y 0,77 en E4 por respuesta) y en el recall de contexto (0,58 y 0,59), pero apenas en la fidelidad (0,15 y 0,23). La fidelidad, que es la métrica que mide las alucinaciones, era justo la que el juez local no podía estimar (sección~\ref{sec:ap-qwen}).
 
 \subsection{Preguntas sin respuesta y fallos de generación}
 \label{sec:resultados-fallos}
 
-Las 8 preguntas sin respuesta del conjunto generado muestran el otro lado del compromiso. Las planas reconocen que no tienen la información en 5--7 de las 8 en cada pasada; la jerárquica, en 1 o 2. La lectura de sus respuestas lo explica: responde con datos de documentos cercanos como si fueran los pedidos. A la pregunta por una plaza de técnico auxiliar de biblioteca en Granada, por ejemplo, contesta con la plaza que convoca la Entidad Municipal Descentralizada de Estartit (Girona), atribuyéndosela a Granada; a otras, con el convenio de otro año o con un plazo de otro curso escolar. Es el mismo mecanismo que reduce sus abstenciones indebidas: recibe documentos enteros sobre un tema muy cercano y el modelo los usa aunque no respondan a la pregunta. Con 8 preguntas el resultado no permite estimar la frecuencia del problema, pero muestra un riesgo que el uso real debe vigilar, porque en un ayuntamiento una respuesta segura y equivocada es peor que una abstención. En los dos primeros conjuntos, con preguntas sin respuesta más alejadas de los documentos, todas las variantes las reconocían.
+Las preguntas sin respuesta muestran el otro lado del compromiso. En E1 y E2, con colecciones pequeñas, todas las variantes reconocen que no tienen la información. En la colección completa, con las 15 preguntas sin respuesta, la jerárquica reconoce la ausencia del dato en 9 y en las otras 6 contesta con datos de un documento cercano (1 de 3 en E3, 1 de 4 en E4 y 4 de 8 en E5), mientras que cada plana lo hace en una como mucho (la semántica, en ninguna). Por ejemplo, a la pregunta por el plazo de la subvención de comedor escolar del curso 2027/28 responde con el de septiembre de 2026, que es el del curso 2026/27, mientras que las planas explican que ese plazo es el del curso anterior y que no consta el siguiente. Es la otra cara de lo que le permite abstenerse menos cuando sí hay respuesta: al recibir documentos enteros sobre un tema muy próximo, el modelo los aprovecha aunque no respondan exactamente a lo preguntado. Con solo 15 preguntas no se puede estimar la frecuencia del fenómeno, pero indica que, si se adopta esta \emph{pipeline}, conviene reforzar la comprobación de que el documento corresponde al municipio y al periodo consultados (sección~\ref{sec:futuras}). El detalle caso por caso está en la sección~\ref{sec:comprobaciones} del apéndice.
 
-En una de las respuestas de E5, además, la jerárquica entró en un bucle de repetición y generó 163.905 \emph{tokens} durante 20 minutos, porque su generación no tenía un límite de \emph{tokens} de salida. No volvió a ocurrir en las otras dos pasadas, pero en producción un caso así costaría dinero y dejaría al usuario esperando. Tras el estudio se corrigió: la generación pide ahora un máximo de \emph{tokens} de salida (\texttt{Ai:Hierarchical:MaxOutputTokens}, 2.048 por defecto, más del doble de la respuesta más larga de las otras pasadas) y, si un conector lo ignora, corta el flujo y avisa al usuario.
+En ninguna de las 1.904 respuestas de las once ejecuciones la generación pasó de 1.090 \emph{tokens}, y ninguna falló. En el primer estudio de noviembre, cuyas cifras se han descartado, una respuesta de la jerárquica sí entró en un bucle de repetición y generó 163.905 \emph{tokens} durante 20 minutos, porque su generación no tenía un límite de \emph{tokens} de salida. En producción un caso así costaría dinero y dejaría al usuario esperando, y se corrigió entonces: la generación pide ahora un máximo de \emph{tokens} de salida (\texttt{Ai:Hierarchical:MaxOutputTokens}, 2.048 por defecto, casi el doble de la respuesta más larga de este estudio) y, si un conector lo ignora, corta el flujo y avisa al usuario.
 
 \subsection{Significación, latencia y coste}
 \label{sec:resultados-significacion}
 
-Con 22, 33 y 72 preguntas con respuesta, una sola pregunta mueve hit@1 entre 0,01 y 0,05. En la primera pasada, la jerárquica gana a la de tamaño fijo en hit@1 por 8 a 2 en E4 ($p = 0{,}11$) y por 20 a 7 en E5 ($p = 0{,}019$), y empata en E3; frente a la recursiva y la semántica, sus ventajas en hit@1 no son significativas en ningún conjunto tras corregir por comparaciones múltiples. Las diferencias más sólidas, que resisten la corrección de Bonferroni para las tres parejas en E4 y en E5, son la mayor relevancia de la jerárquica y su menor fidelidad con el juez independiente; en E4 también su menor abstención indebida y la mayor presencia del dato en el contexto. Las pruebas completas están en la sección~\ref{sec:analisis-complementario}.
+Con 22, 33 y 72 preguntas con respuesta, una sola pregunta mueve hit@1 entre 0,01 y 0,05. En la primera pasada, la jerárquica gana a la de tamaño fijo en hit@1 por 11 a 2 en E4 ($p = 0{,}022$) y por 17 a 6 en E5 ($p = 0{,}034$), y empata en E3; frente a la recursiva en E4 gana por 10 a 2 ($p = 0{,}039$), y frente a la semántica no hay diferencias significativas. Ninguna de esas ventajas en hit@1 resiste la corrección de Bonferroni para las tres parejas ($\alpha = 0{,}017$). Las diferencias más sólidas, que resisten esa corrección frente a las tres planas en E4 y en E5, son la mayor relevancia de la jerárquica y su menor fidelidad con el juez independiente; en E4 también su menor abstención indebida, la mayor presencia del dato en el contexto y el mayor recall de contexto, y en E5 la menor abstención y el pasaje. En E3, con 22 preguntas, ninguna diferencia entre la jerárquica y las planas resiste la corrección salvo, con el juez independiente, su mayor relevancia frente a la de tamaño fijo y su mayor recall de contexto frente a la de tamaño fijo y la semántica. Las pruebas completas están en la sección~\ref{sec:analisis-complementario}.
 
-La latencia apenas depende del tamaño de la colección. Las planas responden en una mediana de 1,0 a 1,2\,s y la jerárquica en 2,5--3,0\,s, por la reformulación, el contexto más largo y una generación más larga (tabla~\ref{tab:resultados-latencia}). En indexación, la semántica triplica los \emph{tokens} de \emph{embeddings} y la jerárquica es la más lenta, porque añade una llamada al LLM por fragmento para enriquecerlo (tabla~\ref{tab:resultados-indexacion}).
+La latencia apenas depende del tamaño de la colección. Las planas responden en una mediana de 1,0 a 1,1\,s y la jerárquica en 2,3--2,6\,s, por la reformulación, el contexto más largo y una generación más larga (tabla~\ref{tab:resultados-latencia}). En indexación, la semántica triplica los \emph{tokens} de \emph{embeddings} y la jerárquica es la más lenta, porque añade una llamada al LLM por fragmento para enriquecerlo (tabla~\ref{tab:resultados-indexacion}).
 
 \section{Discusión}
 \label{sec:discusion}
 
-\paragraph{La colección pequeña oculta las diferencias de recuperación.} Con solo los 17 documentos del corpus, las cuatro variantes encuentran siempre el documento correcto; con la colección completa, el acierto cae a 0,55--0,73. Una evaluación hecha solo sobre el corpus sobrestimaría mucho la calidad del sistema en uso real, que es justamente el escenario de un ayuntamiento con meses de boletines acumulados. Que la eficacia de la recuperación dependa del tamaño de la colección es un efecto conocido en recuperación de información \cite{hawking2003}; este estudio lo confirma en el dominio de los boletines oficiales.
+\paragraph{La colección pequeña oculta las diferencias de recuperación.} Con solo los 17 documentos del corpus, las cuatro variantes encuentran siempre el documento correcto; con la colección completa, el acierto cae a 0,50--0,64. Una evaluación hecha solo sobre el corpus sobrestimaría mucho la calidad del sistema en uso real, que es justamente el escenario de un ayuntamiento con meses de boletines acumulados. Que la eficacia de la recuperación dependa del tamaño de la colección es un efecto conocido en recuperación de información \cite{hawking2003}; este estudio lo confirma en el dominio de los boletines oficiales.
 
-\paragraph{P1: entre las variantes planas no hay una ganadora clara.} La recursiva y la de tamaño fijo se alternan según el conjunto y la métrica, lo que es lógico porque el \texttt{TextChunker} ya corta en finales de línea y se comporta casi como una división recursiva. La semántica es la que más se degrada al crecer la colección en el conjunto principal y triplica los \emph{tokens} de \emph{embeddings}, sin ventaja en ningún conjunto, así que no compensa su coste. Con la fidelidad del juez independiente, las tres planas son equivalentes. La estrategia de fragmentación, por sí sola, pesa poco con este corpus y este tamaño de fragmento.
+\paragraph{P1: entre las variantes planas no hay una ganadora clara.} La recursiva y la de tamaño fijo se alternan según el conjunto y la métrica (la recursiva tiene el mejor hit@5 y la menor abstención en E3, pero el peor hit@1), lo que es lógico porque el \texttt{TextChunker} ya corta en finales de línea y se comporta casi como una división recursiva. La semántica es la peor del conjunto principal (menor hit@5, mayor abstención indebida y menor fidelidad con el juez local) y la que más se abstiene en E4, y triplica los \emph{tokens} de \emph{embeddings}, sin una ventaja clara en ningún conjunto, así que no compensa su coste. Con la fidelidad del juez independiente, las tres planas son muy parecidas (0,82--0,91). La estrategia de fragmentación, por sí sola, pesa poco con este corpus y este tamaño de fragmento.
 
-\paragraph{P2: la jerárquica recupera mejor, pero se ciñe peor al texto.} Con métricas que no dependen de ningún modelo, repetidas tres veces y sobre un conjunto de preguntas nuevo, la jerárquica recupera el documento correcto con más frecuencia en dos de los tres conjuntos y, sobre todo, entrega al modelo el pasaje con la respuesta mucho más a menudo, por lo que casi nunca se abstiene cuando hay respuesta. A la vez, con un juez independiente es la menos fiel, y ante preguntas sin respuesta cercanas a documentos reales tiende a contestar con datos de otro documento. Las dos cosas tienen el mismo origen: entrega al modelo documentos completos y más texto (unos 11.000--13.000 caracteres de media en E3 y E4, frente a 7.000--8.000 de las planas), lo que le da el dato cuando existe y material ajeno del que tomar frases cuando no. Sin un estudio de ablación no se puede atribuir la mejora en la recuperación a la búsqueda híbrida, a las preguntas sintéticas, a la unidad de fragmentación o al mayor volumen de contexto.
+\paragraph{P2: la jerárquica recupera mejor, pero se ciñe peor al texto.} Con métricas que no dependen de ningún modelo, repetidas tres veces y sobre un conjunto de preguntas nuevo, la jerárquica recupera el documento correcto con más frecuencia en dos de los tres conjuntos y, sobre todo, entrega al modelo el pasaje con la respuesta mucho más a menudo, por lo que casi nunca se abstiene cuando hay respuesta. A la vez, con un juez independiente es la menos fiel, y en 6 de las 15 preguntas sin respuesta cercanas a documentos reales aprovecha datos de otro documento. Las dos cosas tienen el mismo origen: entrega al modelo documentos completos y más texto (unos 12.000--13.000 caracteres de media en los tres conjuntos, frente a 6.800--8.000 de las planas), lo que le da el dato cuando existe y material ajeno del que tomar frases cuando no. Sin un estudio de ablación no se puede atribuir la mejora en la recuperación a la búsqueda híbrida, a las preguntas sintéticas, a la unidad de fragmentación o al mayor volumen de contexto.
 
-\paragraph{Conclusión.} La estrategia de fragmentación plana apenas importa (P1). La \emph{pipeline} jerárquica (P2) no es simplemente mejor, sino que cambia cobertura por fidelidad: encuentra y entrega la información con más frecuencia y responde más a lo que se pregunta, pero afirma más cosas sin respaldo y, ante una pregunta sin respuesta, puede atribuir a un municipio datos de otro. Fijarla en producción (sección~\ref{sec:pipelines}) es razonable si se valora sobre todo que el personal obtenga una respuesta, pero exige mitigar ese riesgo: instrucciones que obliguen a comprobar que el documento trata del municipio y del periodo preguntados, citas por frase y, antes de cualquier uso real, la validación con usuarios. La decisión debería revisarse con un estudio de ablación y con el mismo presupuesto de contexto para todas las variantes.
+\paragraph{Conclusión.} La estrategia de fragmentación plana apenas importa (P1). La \emph{pipeline} jerárquica (P2) ofrece un compromiso: encuentra y entrega la información con más frecuencia y responde más a lo que se pregunta, a cambio de una fidelidad menor al texto recibido. Fijarla en producción (sección~\ref{sec:pipelines}) es razonable si se valora sobre todo que el personal obtenga una respuesta, y sus puntos débiles tienen mitigaciones identificadas (sección~\ref{sec:futuras}): instrucciones que obliguen a comprobar que el documento trata del municipio y del periodo preguntados, citas por frase y, antes de cualquier uso real, la validación con usuarios. La decisión debería revisarse con un estudio de ablación y con el mismo presupuesto de contexto para todas las variantes.
 
 \section{Amenazas a la validez}
 \label{sec:validez}
@@ -242,8 +242,8 @@ La latencia apenas depende del tamaño de la colección. Las planas responden en
 \begin{itemize}
   \item \textbf{La variante jerárquica difiere en más que la fragmentación.} Cambia seis factores a la vez (sección~\ref{sec:estrategias}) y entrega más texto. Sus resultados miden la \emph{pipeline} completa, no su forma de fragmentar.
   \item \textbf{Unidades de recuperación distintas.} La precisión y el recall de contexto no son comparables entre fragmentos de 400 tokens y documentos padre; por eso las métricas principales comparan documentos, datos y pasajes, no unidades.
-  \item \textbf{Tamaño de la muestra.} Con 22, 33 y 72 preguntas con respuesta y 15 sin respuesta, las diferencias de unas pocas preguntas no son significativas, y las 8 preguntas sin respuesta del conjunto generado bastan para mostrar el problema de la jerárquica, no para estimar su frecuencia.
-  \item \textbf{Juez.} El juez independiente es un LLM, no una persona, y su acuerdo con la anotación humana no se ha medido. Para ello queda preparada una muestra ciega de 60 respuestas (\texttt{eval/annotation}; sección~\ref{sec:futuras}). Por eso las conclusiones se apoyan sobre todo en las métricas que no dependen de ningún modelo.
+  \item \textbf{Tamaño de la muestra.} Con 22, 33 y 72 preguntas con respuesta y 15 sin respuesta, las diferencias de unas pocas preguntas no son significativas, y las 15 preguntas sin respuesta bastan para mostrar el problema de la jerárquica, no para estimar su frecuencia.
+  \item \textbf{Juez.} El juez independiente es un LLM, no una persona, y su acuerdo con la anotación humana no se ha medido. Para ello queda preparada una muestra ciega de 60 respuestas (\texttt{eval/annotation}; sección~\ref{sec:futuras}). Por eso las conclusiones se apoyan sobre todo en las métricas que no dependen de ningún modelo. En E5, además, el modelo que escribió las preguntas y las referencias (Claude Sonnet 5.5) es el que actúa de juez, lo que podría favorecer su valoración de las respuestas parecidas a esas referencias; afecta por igual a las cuatro variantes y no a la fidelidad, que se mide contra el contexto recibido y no contra la referencia, y la caída de fidelidad de la jerárquica aparece también en E3 y E4.
   \item \textbf{Preguntas generadas.} Todas las preguntas las escribió un LLM a partir de los documentos. El conjunto generado reduce el solapamiento de vocabulario y la dependencia de una revisión manual, pero sigue sin reflejar necesariamente cómo pregunta el personal municipal, que no las ha revisado. E1--E3 usan el mismo conjunto con el que se ajustaron los \emph{prompts}.
   \item \textbf{Configuración distinta de la de producción.} El modelo de chat, el de \emph{embeddings} y la recuperación de las planas no son los de producción (tabla~\ref{tab:estudio-produccion}), y solo se ha probado un tamaño de fragmento \cite{chen2024densex}.
 \end{itemize}

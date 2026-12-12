@@ -99,7 +99,8 @@ public class FlatChunkRagPipelineTests
         var chunks = await CreateSut([Hit("Bono alquiler"), Hit("Bono alquiler")]).StreamAsync(Turn()).ToListAsync();
 
         string.Concat(chunks).Should().Be("ok\n\n### Fuentes consultadas\n" +
-            "- [Bono alquiler](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-1) (BOE-A-2026-1)");
+            "- [Bono alquiler](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-1) (BOE-A-2026-1)\n\n" +
+            SourceCitations.BoeAttribution);
     }
 
     [Fact]

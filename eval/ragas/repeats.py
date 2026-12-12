@@ -22,9 +22,9 @@ from common import load_run, read_jsonl
 RUNS = Path(__file__).parent.parent / "runs"
 DATASETS = Path(__file__).parent.parent
 REPEATS = {
-    "E3": ("dataset", ["20261119-185051", "20261120-210557", "20261120-211105"]),
-    "E4": ("dataset-sizes", ["20261119-185754", "20261120-211623", "20261120-212318"]),
-    "E5": ("dataset-e5", ["20261120-202058", "20261120-213029", "20261120-214340"]),
+    "E3": ("dataset", ["20261211-233023", "20261211-235037", "20261212-001106"]),
+    "E4": ("dataset-sizes", ["20261211-233400", "20261211-235431", "20261212-001446"]),
+    "E5": ("dataset-e5", ["20261211-233932", "20261212-000015", "20261212-002036"]),
 }
 METRICS = ["doc_hit@1", "doc_hit@5", "false_abstention", "facts_in_reference_units", "passage_in_generation"]
 

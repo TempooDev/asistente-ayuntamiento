@@ -7,5 +7,7 @@ export const environment = {
   apiBaseUrl: '',
   // Minutes without interaction before the session is closed (InactivityService).
   sessionTimeoutMinutes: 30,
+  // Days the server keeps the conversations (Chat:RetentionDays in the API); only used for the notice in the chat.
+  chatRetentionDays: 15,
   enableArenaModeByDefault: true
 };

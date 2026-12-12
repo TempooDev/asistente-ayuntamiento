@@ -48,6 +48,7 @@ builder.Services.AddSingleton<ICurrentTenantService, CurrentTenantService>();
 
 
 builder.Services.AddHostedService<ChatPersistenceWorker>();
+builder.Services.AddHostedService<ChatRetentionWorker>();
 
 builder.AddNpgsqlDbContext<AppDbContext>(
     "asistente-ayuntamiento-db",

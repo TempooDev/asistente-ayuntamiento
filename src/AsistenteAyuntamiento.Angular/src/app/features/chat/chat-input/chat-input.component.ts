@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { ConnectionState } from '../models/chat.models';
 
 const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
@@ -27,6 +28,7 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
           [value]="text()"
           (input)="text.set(box.value)"
           (keydown.enter)="onEnter($event)"
+          aria-describedby="ai-notice"
           [disabled]="busy()"></textarea>
         <button
           type="submit"
@@ -43,6 +45,10 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
           {{ notice }}
         </div>
       }
+      <p id="ai-notice" class="text-center mt-2 mb-0 text-xs text-gray-500 max-w-3xl mx-auto">
+        Asistente de inteligencia artificial: sus respuestas son informativas y no oficiales; compruébalas en el documento
+        oficial. No escribas datos personales en tus consultas. Las conversaciones se conservan {{ retentionDays }} días.
+      </p>
     </div>
   `,
 })
@@ -51,6 +57,7 @@ export class ChatInputComponent {
   readonly busy = input(false);
   readonly send = output<string>();
 
+  protected readonly retentionDays = environment.chatRetentionDays;
   protected readonly text = signal('');
   protected readonly notice = computed(() => CONNECTION_NOTICES[this.connection()] ?? null);
   private readonly connecting = computed(() => this.connection() === 'connecting' || this.connection() === 'reconnecting');

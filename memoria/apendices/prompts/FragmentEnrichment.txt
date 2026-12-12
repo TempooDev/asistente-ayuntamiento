@@ -1,5 +1,5 @@
 Eres un experto en simplificación legal.
-Dado el siguiente fragmento de una norma, genera exactamente DOS preguntas frecuentes y breves que un ciudadano haría y que se responden con este texto.
+Dado el siguiente fragmento de una norma, genera exactamente DOS preguntas frecuentes y breves que haría el personal administrativo de un ayuntamiento u otro organismo público y que se responden con este texto.
 Devuelve solo las dos preguntas, una por línea, sin enumeraciones ni texto introductorio.
 
 Fragmento:
