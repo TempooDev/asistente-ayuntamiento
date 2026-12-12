@@ -57,6 +57,31 @@ public class IngestionKernelHttpClientTests
         _handler.Requests.Should().ContainSingle().Which.RequestUri!.Host.Should().Be(expectedHost);
     }
 
+    /// <summary>
+    /// Without its own settings the ingestion kernel reuses the chat ones, endpoint included: otherwise the key of a
+    /// self-hosted gateway, and the text, would go to the provider's public API.
+    /// </summary>
+    [Theory]
+    [InlineData(null, "chat-llm.example")]
+    [InlineData("openai", "chat-llm.example")]
+    [InlineData("openrouter", "openrouter.ai")]
+    public async Task Ingestion_kernel_inherits_the_chat_endpoint_only_with_the_same_provider(string? ingestionProvider, string expectedHost)
+    {
+        using var services = BuildProvider(new()
+        {
+            ["Ai:Chat:Provider"] = "openai",
+            ["Ai:Chat:Model"] = "chat-model",
+            ["Ai:Chat:ApiKey"] = "platform-key",
+            ["Ai:Chat:EndpointUrl"] = "https://chat-llm.example/v1",
+            ["Ai:Ingestion:Provider"] = ingestionProvider,
+        });
+
+        var kernel = services.GetRequiredKeyedService<Kernel>("IngestionKernel");
+        await CallIgnoringResponseAsync(kernel.GetRequiredService<IChatCompletionService>());
+
+        _handler.Requests.Should().ContainSingle().Which.RequestUri!.Host.Should().Be(expectedHost);
+    }
+
     [Fact]
     public void Ingestion_kernel_is_a_new_instance_per_resolution()
     {

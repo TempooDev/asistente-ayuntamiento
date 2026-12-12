@@ -210,6 +210,13 @@ public static class DependencyInjection
         var ingestionProvider = builder.Configuration["Ai:Ingestion:Provider"] ?? chatProvider;
         var ingestionModel = builder.Configuration["Ai:Ingestion:Model"] ?? chatModel;
         var ingestionApiKey = builder.Configuration["Ai:Ingestion:ApiKey"] ?? chatApiKey;
+        // Same provider as the chat and no URL of its own: same server. Without this, the key of a self-hosted
+        // gateway and the text would be sent to the provider's public API.
+        var ingestionEndpointUrl = builder.Configuration["Ai:Ingestion:EndpointUrl"];
+        if (string.IsNullOrEmpty(ingestionEndpointUrl) && ingestionProvider.Equals(chatProvider, StringComparison.OrdinalIgnoreCase))
+        {
+            ingestionEndpointUrl = builder.Configuration["Ai:Chat:EndpointUrl"];
+        }
 
         // Transient because a Kernel is mutable (plugins, filters); building one is cheap since its HttpClient comes
         // from the pooled "llm" handlers instead of a new handler per resolution.
@@ -234,7 +241,7 @@ public static class DependencyInjection
             }
             else if (ingestionProvider.Equals("openai", StringComparison.OrdinalIgnoreCase) || ingestionProvider.Equals("openrouter", StringComparison.OrdinalIgnoreCase))
             {
-                var endpointUrl = builder.Configuration["Ai:Ingestion:EndpointUrl"];
+                var endpointUrl = ingestionEndpointUrl;
                 if (ingestionProvider.Equals("openrouter", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(endpointUrl))
                     endpointUrl = "https://openrouter.ai/api/v1";
 
