@@ -1,6 +1,6 @@
 # Guía de Despliegue con Dokploy y GHCR
 
-Esta guía explica paso a paso cómo configurar GitHub y Dokploy para desplegar tu entorno de producción, utilizando el archivo `docker-compose.yml` optimizado para tu VPS.
+Esta guía explica paso a paso cómo configurar GitHub y Dokploy para desplegar tu entorno de producción, utilizando el archivo `docker-compose.yml` del repositorio.
 
 ## Paso 1: Generar el Token (PAT) en GitHub
 
@@ -28,12 +28,31 @@ Como tus imágenes Docker se subirán al registro privado de GitHub (GHCR), Dokp
 
 ## Paso 3: Desplegar el Docker Compose en Dokploy
 
-1. En Dokploy, entra en tu **Proyecto** (si no tienes uno, créalo) y dale a **Create Application**.
-2. Elige el tipo **Compose**.
-3. Ponle un nombre, por ejemplo: `ayuntamiento-prod`.
-4. En el campo donde se pega el archivo `docker-compose.yml`, pega el código que encontrarás más abajo.
-5. **MUY IMPORTANTE**: En los selectores de arriba, asegúrate de marcar tu registro `GitHub Container Registry` para que Dokploy sepa usar esas credenciales al tirar de `ghcr.io`.
-6. Haz clic en **Deploy**. Dokploy descargará las imágenes y levantará toda la arquitectura (Qdrant, RabbitMQ, API, workers, pasarela con la web y scraper). Los documentos se guardan en Cloudflare R2: en producción no hay almacenamiento S3 local.
+Dokploy lee el `docker-compose.yml` directamente del repositorio, así que no hay que copiarlo en el panel.
+
+1. En Dokploy, entra en tu **Proyecto** (si no tienes uno, créalo) y crea un servicio de tipo **Compose**.
+2. En **Provider**, elige **GitHub** (con la GitHub App conectada en **Settings > Git**), el repositorio, la rama `main` y la ruta `./docker-compose.yml`.
+3. En **Environment**, define las variables (ver más abajo).
+4. En **Domains**, añade tu dominio para el servicio `gateway`, puerto `8080`, con HTTPS. Para que la pasarela no quede además publicada por HTTP en el host, define `GATEWAY_PUBLISHED_PORT=127.0.0.1:8080`.
+5. Haz clic en **Deploy**. Dokploy levanta toda la arquitectura (Qdrant, RabbitMQ, API, workers, pasarela con la web y scraper). Los documentos se guardan en Cloudflare R2: en producción no hay almacenamiento S3 local.
+6. Copia la URL del webhook del servicio en el secreto `DOKPLOY_WEBHOOK_URL` de GitHub, para que `.github/workflows/deploy.yml` redespliegue cuando las imágenes nuevas estén publicadas.
+
+### Modelos propios tras un endpoint compatible con OpenAI
+
+Para usar un LiteLLM, vLLM u otro servidor propio:
+
+| Variable | Valor |
+| --- | --- |
+| `AI_CHAT_PROVIDER`, `AI_EMBEDDINGS_PROVIDER` | `openai` |
+| `AI_CHAT_MODEL`, `AI_EMBEDDINGS_MODEL` | nombres de los modelos en el servidor |
+| `AI_CHAT_API_KEY`, `AI_EMBEDDINGS_API_KEY` | clave del servidor |
+| `AI_CHAT_ENDPOINT_URL`, `AI_EMBEDDINGS_ENDPOINT_URL` | URL base, terminada en `/v1` |
+| `LLM_EXTRA_HOST` | opcional, `nombre:ip` si el servidor no resuelve por DNS |
+| `EXTRA_CA_DIR` | opcional, carpeta del host con los certificados raíz (PEM) si el endpoint usa una CA privada |
+
+Los modelos con razonamiento (Qwen 3.x y similares) pueden gastar todos los tokens de salida pensando y devolver una respuesta vacía. La aplicación no envía parámetros propios del servidor, así que el razonamiento se desactiva en él; en LiteLLM, con un alias del modelo que lleve `extra_body: {chat_template_kwargs: {enable_thinking: false}}`.
+
+El modelo de embeddings tiene que ser el mismo con el que se indexaron los documentos; si cambia, hay que volver a ingerirlos.
 
 ### Workers del estudio de chunking (perfil `chunking-study`)
 
@@ -70,23 +89,17 @@ Limitaciones:
 
 ---
 
-## Archivo `docker-compose.yml` para Dokploy
+## Variables de entorno
 
-Asegúrate de reemplazar las siguientes palabras clave antes de desplegar:
-- `TU_USUARIO_GITHUB`: Cámbialo por tu nombre de usuario real (todo en minúsculas).
-- `IP_DEL_POSTGRES_DOKPLOY`, `tu_user`, `tu_pass`: Las credenciales de tu base de datos actual.
-- Credenciales como `SECRETO_RABBIT` o `SECRETO_MINIO123!` por contraseñas seguras.
-- Las variables de Auth0 y Gemini (`${GEMINI_API_KEY}`). En Dokploy puedes añadir estas variables directamente en la pestaña **Environment** de tu aplicación Compose.
+Las variables de Auth0, base de datos y proveedores de modelos se definen en la pestaña **Environment** del servicio Compose. Los nombres son los que usa el `docker-compose.yml` del repositorio: `GITHUB_USER` (en minúsculas), `POSTGRES_HOST`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASS`, `AUTH0_DOMAIN`, `AUTH0_CLIENT_ID`, `AUTH0_AUDIENCE`, `AUTH0_CLIENT_SECRET` y, con Gemini, `GEMINI_API_KEY`. La base de datos necesita la extensión `vector`; la API crea las tablas al arrancar.
 
-> **Variables obligatorias (desde la fase 1 de `audit-remediation-2026-10`).** El `docker-compose.yml` del repositorio usa `${VAR:?}`, así que el despliegue falla si falta alguna. Ya no hay valores por defecto.
+> **Variables obligatorias.** El `docker-compose.yml` usa `${VAR:?}`, así que el despliegue falla si falta alguna. No hay valores por defecto.
 > - `RABBITMQ_PASS`: contraseña de RabbitMQ.
 > - `QDRANT_API_KEY`: API key de Qdrant. La API y los workers no arrancan en Production sin ella.
 > - `INTERNAL_GRPC_KEY`: clave compartida entre el scraper Go y el gRPC interno de la API. Por ejemplo, `openssl rand -hex 32`.
 > - `CLOUDFLARE_R2_*`: endpoint, credenciales y bucket. La API valida al arrancar que estén definidas.
 >
 > Además, las APIs de administración exigen los roles `admin-plataforma` (ingesta, scraper) o `admin-organizacion` (IA y métricas del tenant) en Auth0, y los usuarios deben pertenecer a una Organization: sin `org_id` reciben 403.
->
-> El ejemplo de esta página es anterior: todavía usa MinIO (cuyas imágenes ya no se pueden descargar de Docker Hub; en local se usa RustFS y en producción R2) y valores por defecto (`CLAVE_QDRANT`, `SECRETO_RABBIT`). Toma como referencia el `docker-compose.yml` del repositorio.
 
 ### Retención de conversaciones y aviso del chat
 
@@ -112,130 +125,3 @@ Las colas `documents_to_process_baseline` y `documents_to_process_hierarchical` 
 6. **Vigilar las colas `.dlq`:** contienen los documentos que agotaron los reintentos. Para reintentarlos, usa la acción *Move messages* de la consola hacia la cola original, o vuelve a encolarlos desde Documentos.
 
 Si hay que volver atrás: despliega las imágenes anteriores después de borrar las colas otra vez. Las versiones anteriores las declaran sin argumentos.
-
-```yaml
-services:
-  qdrant:
-    image: qdrant/qdrant:latest
-    restart: always
-    environment:
-      - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY:-CLAVE_QDRANT}
-    volumes:
-      - qdrant_data:/qdrant/storage
-
-  rabbitmq:
-    image: rabbitmq:3.13-management-alpine
-    restart: always
-    environment:
-      RABBITMQ_DEFAULT_USER: "admin"
-      RABBITMQ_DEFAULT_PASS: "SECRETO_RABBIT"
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq
-
-  minio:
-    image: minio/minio:latest
-    restart: always
-    environment:
-      MINIO_ROOT_USER: "admin"
-      MINIO_ROOT_PASSWORD: "SECRETO_MINIO123!"
-    command: server /data --console-address ":9001"
-    volumes:
-      - minio_data:/data
-
-  # Sin contenedor de inicialización: la API crea el bucket privado al arrancar.
-  # (La imagen minio/mc ya no se puede descargar de Docker Hub.)
-
-  apiservice:
-    image: ghcr.io/TU_USUARIO_GITHUB/asistente-ayuntamiento-asistenteayuntamiento.apiservice:latest
-    restart: always
-    environment:
-      ConnectionStrings__asistente-ayuntamiento-db: "Host=IP_DEL_POSTGRES_DOKPLOY;Database=ayuntamiento;Username=tu_user;Password=tu_pass"
-      ConnectionStrings__qdrant: "Endpoint=http://qdrant:6334;Key=${QDRANT_API_KEY:-CLAVE_QDRANT}"
-      ConnectionStrings__messaging: "amqp://admin:SECRETO_RABBIT@rabbitmq:5672"
-      Ai__Chat__Provider: "google"
-      Ai__Chat__Model: "gemini-1.5-pro"
-      Ai__Chat__ApiKey: "${GEMINI_API_KEY}"
-      Ai__Embeddings__Provider: "google"
-      Ai__Embeddings__Model: "text-embedding-004"
-      Ai__Embeddings__ApiKey: "${GEMINI_API_KEY}"
-      Blob__Endpoint: "http://minio:9000"
-      Blob__AccessKeyId: "admin"
-      Blob__SecretAccessKey: "SECRETO_MINIO123!"
-      Blob__BucketName: "boletines"
-      Auth0__Domain: "${AUTH0_DOMAIN}"
-      Auth0__Audience: "${AUTH0_AUDIENCE}"
-
-  worker-baseline:
-    image: ghcr.io/TU_USUARIO_GITHUB/asistente-ayuntamiento-asistenteayuntamiento.worker:latest
-    restart: always
-    environment:
-      WORKER_PIPELINE_MODE: "BASELINE"
-      ConnectionStrings__asistente-ayuntamiento-db: "Host=IP_DEL_POSTGRES_DOKPLOY;Database=ayuntamiento;Username=tu_user;Password=tu_pass"
-      ConnectionStrings__qdrant: "Endpoint=http://qdrant:6334;Key=${QDRANT_API_KEY:-CLAVE_QDRANT}"
-      ConnectionStrings__messaging: "amqp://admin:SECRETO_RABBIT@rabbitmq:5672"
-      Ai__Chat__Provider: "google"
-      Ai__Chat__Model: "gemini-1.5-pro"
-      Ai__Chat__ApiKey: "${GEMINI_API_KEY}"
-      Ai__Embeddings__Provider: "google"
-      Ai__Embeddings__Model: "text-embedding-004"
-      Ai__Embeddings__ApiKey: "${GEMINI_API_KEY}"
-      Blob__Endpoint: "http://minio:9000"
-      Blob__AccessKeyId: "admin"
-      Blob__SecretAccessKey: "SECRETO_MINIO123!"
-      Blob__BucketName: "boletines"
-
-  worker-hierarchical:
-    image: ghcr.io/TU_USUARIO_GITHUB/asistente-ayuntamiento-asistenteayuntamiento.worker:latest
-    restart: always
-    environment:
-      WORKER_PIPELINE_MODE: "HIERARCHICAL"
-      ConnectionStrings__asistente-ayuntamiento-db: "Host=IP_DEL_POSTGRES_DOKPLOY;Database=ayuntamiento;Username=tu_user;Password=tu_pass"
-      ConnectionStrings__qdrant: "Endpoint=http://qdrant:6334;Key=${QDRANT_API_KEY:-CLAVE_QDRANT}"
-      ConnectionStrings__messaging: "amqp://admin:SECRETO_RABBIT@rabbitmq:5672"
-      Ai__Chat__Provider: "google"
-      Ai__Chat__Model: "gemini-1.5-pro"
-      Ai__Chat__ApiKey: "${GEMINI_API_KEY}"
-      Ai__Embeddings__Provider: "google"
-      Ai__Embeddings__Model: "text-embedding-004"
-      Ai__Embeddings__ApiKey: "${GEMINI_API_KEY}"
-      Blob__Endpoint: "http://minio:9000"
-      Blob__AccessKeyId: "admin"
-      Blob__SecretAccessKey: "SECRETO_MINIO123!"
-      Blob__BucketName: "boletines"
-
-  go-scraper:
-    image: ghcr.io/TU_USUARIO_GITHUB/asistente-ayuntamiento-go-scraper:latest
-    restart: always
-    environment:
-      ConnectionStrings__messaging: "amqp://admin:SECRETO_RABBIT@rabbitmq:5672"
-      Blob__Endpoint: "http://minio:9000"
-      Blob__AccessKeyId: "admin"
-      Blob__SecretAccessKey: "SECRETO_MINIO123!"
-      Blob__BucketName: "boletines"
-      DOTNET_API_GRPC_URL: "http://apiservice:50051"
-
-  gateway:
-    image: ghcr.io/TU_USUARIO_GITHUB/asistente-ayuntamiento-asistenteayuntamiento.gateway:latest
-    restart: always
-    ports:
-      - "8080:8080"
-    environment:
-      ReverseProxy__Clusters__apiservice-cluster__Destinations__destination1__Address: "http://apiservice:8080"
-
-  webfrontend:
-    image: ghcr.io/TU_USUARIO_GITHUB/asistente-ayuntamiento-asistenteayuntamiento.web:latest
-    restart: always
-    environment:
-      services__apiservice__http__0: "http://apiservice:8080"
-      Auth0__Domain: "${AUTH0_DOMAIN}"
-      Auth0__ClientId: "${AUTH0_CLIENT_ID}"
-      Auth0__ClientSecret: "${AUTH0_CLIENT_SECRET}"
-      Blob__Endpoint: "http://minio:9000"
-      Blob__AccessKeyId: "admin"
-      Blob__SecretAccessKey: "SECRETO_MINIO123!"
-      Blob__BucketName: "boletines"
-
-volumes:
-  rabbitmq_data:
-  minio_data:
-```

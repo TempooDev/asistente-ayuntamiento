@@ -14,7 +14,11 @@ x-worker-environment: &worker-environment
   ConnectionStrings__messaging: "amqp://admin:${RABBITMQ_PASS:?RABBITMQ_PASS is required}@rabbitmq:5672"
   Ai__Chat__Provider: "${AI_CHAT_PROVIDER:-google}"
   Ai__Chat__Model: "${AI_CHAT_MODEL:-gemini-1.5-pro}"
-  Ai__Chat__ApiKey: "${GEMINI_API_KEY}"
+  Ai__Chat__ApiKey: "${AI_CHAT_API_KEY:-${GEMINI_API_KEY}}"
+  # OpenAI-compatible endpoint (LiteLLM, vLLM...) when AI_CHAT_PROVIDER=openai; empty for google.
+  Ai__Chat__EndpointUrl: "${AI_CHAT_ENDPOINT_URL:-}"
+  # Extra trusted CAs (PEM files) for an endpoint signed by a private CA (EXTRA_CA_DIR); empty by default.
+  SSL_CERT_DIR: "/etc/ssl/certs:/usr/local/share/extra-ca"
   Ai__Embeddings__Provider: "${AI_EMBEDDINGS_PROVIDER:-google}"
   Ai__Embeddings__Model: "${AI_EMBEDDINGS_MODEL:-text-embedding-004}"
   Ai__Embeddings__ApiKey: "${AI_EMBEDDINGS_API_KEY:-${GEMINI_API_KEY}}"
@@ -41,14 +45,17 @@ x-worker: &worker
   depends_on:
     - rabbitmq
     - apiservice
+  volumes:
+    - ${EXTRA_CA_DIR:-extra_ca}:/usr/local/share/extra-ca:ro
   networks:
     - dokploy-network
   extra_hosts:
     - "postgres:host-gateway"
+    - "${LLM_EXTRA_HOST:-llm.invalid:127.0.0.1}"
 
 services:
   qdrant:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:${QDRANT_VERSION:-latest}
     container_name: qdrant
     restart: always
     environment:
@@ -94,7 +101,9 @@ services:
       - Kestrel__Endpoints__Grpc__Url=http://+:50051
       - Kestrel__Endpoints__Grpc__Protocols=Http2
       - Ai__Chat__Model=${AI_CHAT_MODEL:-gemini-1.5-pro}
-      - Ai__Chat__ApiKey=${GEMINI_API_KEY}
+      - Ai__Chat__ApiKey=${AI_CHAT_API_KEY:-${GEMINI_API_KEY}}
+      - Ai__Chat__EndpointUrl=${AI_CHAT_ENDPOINT_URL:-}
+      - SSL_CERT_DIR=/etc/ssl/certs:/usr/local/share/extra-ca
       # Estimated cost (EUR per 1M tokens) of the platform chat model; empty = cost 0 with a warning.
       - Ai__Pricing__${AI_CHAT_PROVIDER:-google}__${AI_CHAT_MODEL:-gemini-1.5-pro}__Input=${AI_CHAT_PRICE_INPUT_EUR:-}
       - Ai__Pricing__${AI_CHAT_PROVIDER:-google}__${AI_CHAT_MODEL:-gemini-1.5-pro}__Output=${AI_CHAT_PRICE_OUTPUT_EUR:-}
@@ -114,10 +123,13 @@ services:
       - Internal__GrpcApiKey=${INTERNAL_GRPC_KEY:?INTERNAL_GRPC_KEY is required}
     depends_on:
       - rabbitmq
+    volumes:
+      - ${EXTRA_CA_DIR:-extra_ca}:/usr/local/share/extra-ca:ro
     networks:
       - dokploy-network
     extra_hosts:
       - "postgres:host-gateway"
+      - "${LLM_EXTRA_HOST:-llm.invalid:127.0.0.1}"
 
   worker-baseline:
     <<: *worker
@@ -222,3 +234,4 @@ networks:
 volumes:
   rabbitmq_data:
   qdrant_data:
+  extra_ca:
