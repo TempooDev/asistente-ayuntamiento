@@ -10,9 +10,9 @@ A Go service (`src/go-scraper`, binary `cmd/scraper`) downloads the documents of
 - Document: `GET https://www.boe.es/diario_boe/xml.php?id={id}` (XML with metadata and text).
 - Only `BOE-A-*` documents under the selected sections are kept (default `1`, `2B`, `3`, `5A`).
 
-### BOJA — Atom feeds and bulletin index pages
+### BOJA — Atom feeds, open-data calendar and bulletin index pages
 - Today: the section feeds `/boja/distribucion/s51.xml`–`s55.xml` (or `BOJA_FEEDS`, or `BojaFeed` rules) list the latest bulletin (they carry no date).
-- Past days: the numbered index pages `/boja/{year}/{number}/index.html` are binary-searched by the date in their heading (`BOJA nº 130 de 08/07/2026`).
+- Past days: the number of the ordinary bulletin of that date is read from the open-data calendar (`https://datos.juntadeandalucia.es/api/v0/boja/get/calendar?year={year}`: one request per year, cached; extraordinary and supplement numbers, 400 and above, are not read) and only its index page `/boja/{year}/{number}/index.html` is downloaded. A day the calendar covers but does not list has no bulletin. When the calendar cannot be read, stops before the date, or disagrees with the index page, the index pages are binary-searched by the date in their heading (`BOJA nº 130 de 08/07/2026`).
 - Document ids derive from the URL: `/boja/2026/123/1` → `BOJA-2026-123-1`; the publication date is the bulletin's (`yyyy-MM-dd`).
 
 ## Requirements

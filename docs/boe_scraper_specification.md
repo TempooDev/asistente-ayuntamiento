@@ -4,7 +4,7 @@ Este documento describe cómo el scraper Go obtiene los boletines. La arquitectu
 
 ## 1. Resumen
 
-El scraper descarga cada día los documentos publicados el día anterior, los convierte en un JSON uniforme (texto más metadatos), los guarda en un almacenamiento compatible con S3 y publica un mensaje por documento en RabbitMQ. El chunking, los embeddings y el índice vectorial los hacen después los *workers* .NET. El BOE se consume **con su API de datos abiertos** para el sumario y con el XML oficial de cada documento; el BOJA, cuya API de datos abiertos no se usa por ahora (no hay un sumario diario equivalente al del BOE), se lee de sus canales Atom y de las páginas de índice de cada número.
+El scraper descarga cada día los documentos publicados el día anterior, los convierte en un JSON uniforme (texto más metadatos), los guarda en un almacenamiento compatible con S3 y publica un mensaje por documento en RabbitMQ. El chunking, los embeddings y el índice vectorial los hacen después los *workers* .NET. El BOE se consume **con su API de datos abiertos** para el sumario y con el XML oficial de cada documento; el BOJA, que no tiene un sumario diario equivalente al del BOE, se lee de sus canales Atom, del calendario de su API de datos abiertos y de las páginas de índice de cada número.
 
 ## 2. Alcance
 
@@ -43,10 +43,10 @@ El sumario sale de la API de datos abiertos del BOE; el texto, del XML de cada d
 
 ## 5. BOJA
 
-El BOJA sí tiene una API en el portal de datos abiertos de la Junta (un volcado anual y una búsqueda por intervalo de fechas, `search_pagination`), pero no un sumario diario equivalente al del BOE, y el scraper no la usa por ahora. Usa:
+El BOJA sí tiene una API en el portal de datos abiertos de la Junta (un volcado anual y una búsqueda por intervalo de fechas, `search_pagination`), pero no un sumario diario equivalente al del BOE, y el scraper solo usa su calendario. Usa:
 
 * los **canales Atom** de las secciones s51–s55 (`BOJA_FEEDS`), que solo describen el último número, y
-* las **páginas de índice** de cada número (`/boja/<año>/<número>/`) para fechas anteriores, que se localizan buscando el número cuya fecha coincide.
+* para fechas anteriores, el **calendario** de la API de datos abiertos (`/api/v0/boja/get/calendar?year=<año>`, una consulta al año, guardada), que da el número del boletín de cada día, y solo la **página de índice** de ese número (`/boja/<año>/<número>/`). Los números extraordinarios y los suplementos (400 o más) no se leen. Si el calendario no responde, no llega a la fecha pedida o no coincide con la página, se buscan las páginas de índice con una búsqueda binaria por la fecha de su cabecera.
 
 De la API del portal se descartaron por ahora el volcado anual (unos 346 MB para 2026, regenerado cada noche, demasiado para un proceso que solo necesita el número del día) y la búsqueda por intervalo de fechas (`search_pagination`), que sería una opción para cargas históricas y no se ha migrado.
 
