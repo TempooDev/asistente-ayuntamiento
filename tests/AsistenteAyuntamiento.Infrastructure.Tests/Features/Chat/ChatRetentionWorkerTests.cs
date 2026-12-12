@@ -51,13 +51,19 @@ public sealed class ChatRetentionWorkerTests : IAsyncLifetime
     {
         var session = new ChatSession
         {
-            Id = Guid.NewGuid(), UserId = "auth0|u", TenantId = tenant, CreatedAt = Now.AddDays(-createdDaysAgo),
+            Id = Guid.NewGuid(),
+            UserId = "auth0|u",
+            TenantId = tenant,
+            CreatedAt = Now.AddDays(-createdDaysAgo),
         };
         foreach (var days in messageDaysAgo)
         {
             session.Messages.Add(new ChatMessage
             {
-                Id = Guid.NewGuid(), Role = "user", Content = "consulta", CreatedAt = Now.AddDays(-days),
+                Id = Guid.NewGuid(),
+                Role = "user",
+                Content = "consulta",
+                CreatedAt = Now.AddDays(-days),
             });
         }
         await using var db = NewContext(tenant);
@@ -127,8 +133,13 @@ public sealed class ChatRetentionWorkerTests : IAsyncLifetime
     {
         ArenaBattle Battle(BattleWinner winner, int daysAgo) => new()
         {
-            TenantId = "org_a", UserId = "auth0|ana", UserQuery = "consulta", LeftResponse = "a", RightResponse = "b",
-            Winner = winner, CreatedAt = Now.AddDays(-daysAgo),
+            TenantId = "org_a",
+            UserId = "auth0|ana",
+            UserQuery = "consulta",
+            LeftResponse = "a",
+            RightResponse = "b",
+            Winner = winner,
+            CreatedAt = Now.AddDays(-daysAgo),
         };
         await using (var db = NewContext("org_a"))
         {
