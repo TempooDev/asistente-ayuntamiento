@@ -11,13 +11,13 @@ The Go Scraper runs as an independent worker alongside the .NET core application
 ```mermaid
 graph TD
     %% Scraper Components
-    Sources[Official Gazettes: BOE, BOJA, BOPM] -->|Scrape| GoScraper[Go Scraper Service]
-    GoScraper -->|Upload PDF| Storage[Azure Storage / S3]
+    Sources[Official Gazettes: BOE, BOJA] -->|Fetch| GoScraper[Go Scraper Service]
+    GoScraper -->|Upload JSON + original| Storage[S3-compatible storage]
     GoScraper -->|Publish Ingest Event| RabbitMQ[RabbitMQ Message Broker]
 
     %% Ingestion / Processing Components
     RabbitMQ -->|Consume Event| dotnetWorker[C# Semantic Kernel Worker]
-    Storage -->|Read PDF| dotnetWorker
+    Storage -->|Read JSON| dotnetWorker
     dotnetWorker -->|Request Embeddings / LLM| Ollama[Ollama Server]
     dotnetWorker -->|Store Vectors| Postgres[(PostgreSQL + pgvector)]
     
@@ -50,45 +50,7 @@ The daily schedule scrapes the previous day at `SCRAPE_SCHEDULE_HOUR` for `SCRAP
 
 ## 3. RabbitMQ Ingestion Event Contract
 
-When the Go Scraper successfully downloads a document from the official gazette and uploads it to the raw storage bucket/container, it publishes an ingestion event to RabbitMQ.
-
-### Queue/Exchange Details
-- **Exchange:** `gazette-ingestion-exchange` (Topic or Direct)
-- **Routing Key / Queue Name:** `gazette-ingest-queue`
-
-### Message JSON Schema
-
-```json
-{
-  "eventId": "a5e8c4b9-8e4d-4b8f-8c3d-1a2b3c4d5e6f",
-  "source": "BOE",
-  "documentId": "BOE-A-2026-12345",
-  "title": "Resolución de 12 de julio de 2026, de la Dirección General...",
-  "originalUrl": "https://www.boe.es/diario_boe/xml.php?id=BOE-A-2026-12345",
-  "storagePath": "raw-documents/boe/2026/07/15/BOE-A-2026-12345.pdf",
-  "publishedAt": "2026-07-12T00:00:00Z",
-  "scrapedAt": "2026-07-15T14:58:00Z",
-  "metadata": {
-    "section": "Sección I: Disposiciones generales",
-    "department": "Ministerio de Hacienda",
-    "contentType": "application/pdf",
-    "fileSize": 1048576
-  }
-}
-```
-
-#### Fields Description
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `eventId` | `string` | Unique identifier (UUID v4) for tracing this ingestion attempt. |
-| `source` | `string` | The publication source: `BOE`, `BOJA`, or `BOPM`. |
-| `documentId` | `string` | Unique identifier assigned by the official publisher. |
-| `title` | `string` | Headline or brief summary title of the resolution/document. |
-| `originalUrl` | `string` | Direct link to the source website for tracing back or rendering. |
-| `storagePath` | `string` | Relative path or key within the S3/Azure Blob Storage container. |
-| `publishedAt` | `string` | Date/time when the gazette was officially published (ISO 8601). |
-| `scrapedAt` | `string` | Date/time when the Go worker processed the file (ISO 8601). |
-| `metadata` | `object` | Key-value pairs for extendable filtering (department, size, etc.). |
+For every document the scraper stores, it publishes a persistent message to the ingestion queues. The queues, the message body (`source`, `document_id`, `blob_path`, `pipelines`), the headers and the retry and dead-letter queues are defined in [`messaging-contract.md`](messaging-contract.md), which is the source of truth. The blob it points to (`json/<SOURCE>/<id>.json`) and the original document (`raw-<ext>/<SOURCE>/<id>.<ext>`) live in the S3-compatible bucket; how each bulletin is read is described in [`boe_scraper_specification.md`](boe_scraper_specification.md).
 
 ---
 

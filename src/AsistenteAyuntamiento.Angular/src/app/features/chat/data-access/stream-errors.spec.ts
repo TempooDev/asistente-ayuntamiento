@@ -2,7 +2,7 @@ import { CONNECTION_LOST_MESSAGE, STREAM_ERROR_MESSAGES, mapStreamError, streamE
 
 describe('mapStreamError', () => {
   it('reads hub error codes from SignalR errors', () => {
-    const error = new Error("An unexpected error occurred invoking 'StreamMessage' on the server. HubException: Error [NOT_FOUND]: la conversación no existe o no tienes acceso.");
+    const error = new Error("An unexpected error occurred invoking 'StreamMessage' on the server. HubException: Error [NOT_FOUND]: la conversación no existe o no tiene acceso.");
 
     expect(streamErrorCode(error)).toBe('NOT_FOUND');
     expect(mapStreamError(error)).toContain(STREAM_ERROR_MESSAGES['NOT_FOUND']);
@@ -15,9 +15,9 @@ describe('mapStreamError', () => {
   it('produces the notice the hub stores after a partial answer, so a reload shows the same', () => {
     // Must match HubErrors.StreamFailureNotice in the ApiService.
     expect(mapStreamError('[LLM_UNAVAILABLE]')).toBe(
-      '\n\n**⚠️ El modelo de IA no está disponible en este momento. Inténtalo de nuevo más tarde.**',
+      '\n\n**⚠️ El modelo de IA no está disponible en este momento. Inténtelo de nuevo más tarde.**',
     );
-    expect(mapStreamError('Error [INTERNAL]: x')).toBe('\n\n**⚠️ Se ha producido un error interno. Inténtalo de nuevo más tarde.**');
+    expect(mapStreamError('Error [INTERNAL]: x')).toBe('\n\n**⚠️ Se ha producido un error interno. Inténtelo de nuevo más tarde.**');
   });
 
   it('treats unknown errors as a lost connection without echoing them', () => {

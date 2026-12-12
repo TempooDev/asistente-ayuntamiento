@@ -262,6 +262,14 @@ describe('AnalyticsDashboardComponent', () => {
     expect(page.querySelector('[data-testid="evaluation-history"]')).not.toBeNull();
   });
 
+  it('leaves runs without RAGAS values out of the history', async () => {
+    const unscored: EvaluationRunSummary = { ...runSummary('run-2'), results: [{ pipeline: 'Baseline', faithfulness: null, contextRecall: null }] };
+    const page = await render({ platform: true, organization: false }, fake => (fake.runs = [unscored, runSummary('run-1')]));
+
+    // Only run-1 has values, so there is nothing to compare and the history is hidden.
+    expect(page.querySelector('[data-testid="evaluation-history"]')).toBeNull();
+  });
+
   it('hides the history chart with a single run', async () => {
     const page = await render({ platform: true, organization: false }, fake => (fake.runs = [runSummary('run-1')]));
 

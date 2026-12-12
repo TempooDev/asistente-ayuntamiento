@@ -1,0 +1,147 @@
+{
+  "pipelines": [
+    {
+      "pipeline": "Hierarchical",
+      "collection": "ChildFragments",
+      "points": 105225,
+      "documents": [
+        {
+          "document_id": "BOE-A-2026-18088",
+          "processing_ms": 18882,
+          "chunks": 1,
+          "embedded_tokens": 280,
+          "llm_calls": 1,
+          "llm_tokens": 345
+        },
+        {
+          "document_id": "BOE-A-2026-18092",
+          "processing_ms": 17528,
+          "chunks": 1,
+          "embedded_tokens": 356,
+          "llm_calls": 1,
+          "llm_tokens": 429
+        },
+        {
+          "document_id": "BOE-A-2026-18101",
+          "processing_ms": 17515,
+          "chunks": 1,
+          "embedded_tokens": 367,
+          "llm_calls": 1,
+          "llm_tokens": 456
+        },
+        {
+          "document_id": "BOE-A-2026-18103",
+          "processing_ms": 18845,
+          "chunks": 1,
+          "embedded_tokens": 330,
+          "llm_calls": 1,
+          "llm_tokens": 412
+        },
+        {
+          "document_id": "BOE-A-2026-18126",
+          "processing_ms": 23237,
+          "chunks": 1,
+          "embedded_tokens": 303,
+          "llm_calls": 1,
+          "llm_tokens": 376
+        },
+        {
+          "document_id": "BOE-A-2026-18128",
+          "processing_ms": 11404,
+          "chunks": 1,
+          "embedded_tokens": 320,
+          "llm_calls": 1,
+          "llm_tokens": 382
+        },
+        {
+          "document_id": "BOE-A-2026-18139",
+          "processing_ms": 44254,
+          "chunks": 33,
+          "embedded_tokens": 14932,
+          "llm_calls": 33,
+          "llm_tokens": 15824
+        },
+        {
+          "document_id": "BOE-A-2026-18148",
+          "processing_ms": 82471,
+          "chunks": 73,
+          "embedded_tokens": 32174,
+          "llm_calls": 73,
+          "llm_tokens": 34608
+        },
+        {
+          "document_id": "BOE-A-2026-18178",
+          "processing_ms": 9481,
+          "chunks": 1,
+          "embedded_tokens": 324,
+          "llm_calls": 1,
+          "llm_tokens": 395
+        },
+        {
+          "document_id": "BOE-A-2026-18184",
+          "processing_ms": 5976,
+          "chunks": 1,
+          "embedded_tokens": 303,
+          "llm_calls": 1,
+          "llm_tokens": 360
+        },
+        {
+          "document_id": "BOE-A-2026-18188",
+          "processing_ms": 10218,
+          "chunks": 1,
+          "embedded_tokens": 328,
+          "llm_calls": 1,
+          "llm_tokens": 396
+        },
+        {
+          "document_id": "BOE-A-2026-18197",
+          "processing_ms": 10149,
+          "chunks": 1,
+          "embedded_tokens": 166,
+          "llm_calls": 1,
+          "llm_tokens": 217
+        },
+        {
+          "document_id": "BOE-A-2026-18206",
+          "processing_ms": 27765,
+          "chunks": 16,
+          "embedded_tokens": 7683,
+          "llm_calls": 16,
+          "llm_tokens": 8045
+        },
+        {
+          "document_id": "BOE-A-2026-18207",
+          "processing_ms": 69698,
+          "chunks": 76,
+          "embedded_tokens": 40015,
+          "llm_calls": 76,
+          "llm_tokens": 37982
+        },
+        {
+          "document_id": "BOE-A-2026-18232",
+          "processing_ms": 7147,
+          "chunks": 1,
+          "embedded_tokens": 330,
+          "llm_calls": 1,
+          "llm_tokens": 403
+        },
+        {
+          "document_id": "BOJA-2013-59-1",
+          "processing_ms": 41218,
+          "chunks": 31,
+          "embedded_tokens": 14276,
+          "llm_calls": 31,
+          "llm_tokens": 10754
+        },
+        {
+          "document_id": "BOJA-2026-166-2",
+          "processing_ms": 22090,
+          "chunks": 30,
+          "embedded_tokens": 14275,
+          "llm_calls": 30,
+          "llm_tokens": 10126
+        }
+      ]
+    }
+  ]
+}

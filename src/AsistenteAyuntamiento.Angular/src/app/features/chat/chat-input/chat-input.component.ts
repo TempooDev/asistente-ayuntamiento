@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, input, output, signal, viewChild } from '@angular/core';
+import { environment } from '../../../../environments/environment';
 import { ConnectionState } from '../models/chat.models';
 
 const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
@@ -21,12 +22,13 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
         <textarea
           #box
           id="chat-message"
-          class="gov-input flex-1 max-h-32 resize-none shadow-xs"
-          rows="1"
-          placeholder="Escribe tu consulta aquí..."
+          class="gov-input flex-1 min-h-[3.5rem] max-h-48 resize-none shadow-xs"
+          rows="2"
+          placeholder="Escriba su consulta aquí..."
           [value]="text()"
-          (input)="text.set(box.value)"
+          (input)="text.set(box.value); grow()"
           (keydown.enter)="onEnter($event)"
+          aria-describedby="ai-notice"
           [disabled]="busy()"></textarea>
         <button
           type="submit"
@@ -43,6 +45,10 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
           {{ notice }}
         </div>
       }
+      <p id="ai-notice" class="text-center mt-2 mb-0 text-xs text-gray-500 max-w-3xl mx-auto">
+        Asistente de inteligencia artificial: sus respuestas son informativas y no oficiales; compruébalas en el documento
+        oficial. No escriba datos personales en sus consultas. Las conversaciones se conservan {{ retentionDays }} días, salvo una muestra de consultas que se guarda aparte para comparar respuestas.
+      </p>
     </div>
   `,
 })
@@ -51,6 +57,7 @@ export class ChatInputComponent {
   readonly busy = input(false);
   readonly send = output<string>();
 
+  protected readonly retentionDays = environment.chatRetentionDays;
   protected readonly text = signal('');
   protected readonly notice = computed(() => CONNECTION_NOTICES[this.connection()] ?? null);
   private readonly connecting = computed(() => this.connection() === 'connecting' || this.connection() === 'reconnecting');
@@ -71,5 +78,16 @@ export class ChatInputComponent {
     if (!this.canSend()) return;
     this.send.emit(this.text());
     this.text.set('');
+    this.box().nativeElement.value = '';
+    this.grow();
+  }
+
+  /** The box grows with what is typed, up to its maximum height; then it scrolls. */
+  protected grow(): void {
+    const element = this.box().nativeElement;
+    element.style.height = 'auto';
+    if (element.scrollHeight > 0) {
+      element.style.height = `${element.scrollHeight}px`;
+    }
   }
 }

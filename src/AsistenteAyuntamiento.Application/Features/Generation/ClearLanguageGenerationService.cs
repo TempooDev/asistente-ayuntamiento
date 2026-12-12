@@ -4,6 +4,7 @@ using AsistenteAyuntamiento.Application.Common.Prompts;
 using AsistenteAyuntamiento.Application.Features.Chat;
 using AsistenteAyuntamiento.Application.Features.Chat.Pipelines;
 using AsistenteAyuntamiento.Application.Features.Chat.Telemetry;
+using AsistenteAyuntamiento.Application.Features.Ingestion;
 using AsistenteAyuntamiento.Application.Features.Retrieval;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -71,7 +72,7 @@ public class ClearLanguageGenerationService(
     {
         var (chatHistory, sources) = BuildChatHistory(userQuery, retrievedContext);
         if (chatHistory == null)
-            return "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a tu consulta.";
+            return "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a su consulta.";
 
         // A model failure is recorded and rethrown: the caller (the Arena page) must not present it as an answer.
         var result = await _chatCompletionService.CompleteMeteredAsync(chatHistory, (_provider, _model), scope, usageMetrics, Settings, cancellationToken, callRecorder);
@@ -88,7 +89,7 @@ public class ClearLanguageGenerationService(
         var (chatHistory, sources) = BuildChatHistory(userQuery, retrievedContext, previousMessages);
         if (chatHistory == null)
         {
-            yield return new StreamingChatMessageContent(AuthorRole.Assistant, "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a tu consulta.");
+            yield return new StreamingChatMessageContent(AuthorRole.Assistant, "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a su consulta.");
             yield break;
         }
 
@@ -262,7 +263,8 @@ public class ClearLanguageGenerationService(
             }
             else
             {
-                var fragments = string.Join("\n[...]\n", parent.Select(r => r.ChunkText).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct());
+                // Only the bulletin's own text: the fragments' breadcrumb and synthetic questions are for the search.
+                var fragments = string.Join("\n[...]\n", parent.Select(r => FragmentEnrichmentService.OriginalText(r.ChunkText)).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct());
                 body = "(Extractos relevantes; el texto completo es demasiado extenso)\n" + fragments;
                 if (body.Length > remaining) body = body[..remaining];
                 excerpted++;

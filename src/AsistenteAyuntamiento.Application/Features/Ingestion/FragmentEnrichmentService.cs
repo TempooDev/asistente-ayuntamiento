@@ -57,9 +57,23 @@ public class FragmentEnrichmentService(
             _logger.LogError(ex, "Error generando preguntas sintéticas para la sección {Section}.", normSection);
         }
 
-        var enrichedText = $"{breadcrumb}\n\nPREGUNTAS SINTÉTICAS:\n{syntheticQuestions}\n\nCONTENIDO ORIGINAL:\n{originalText}";
+        var enrichedText = $"{breadcrumb}\n\nPREGUNTAS SINTÉTICAS:\n{syntheticQuestions}\n\n{OriginalContentMarker}\n{originalText}";
 
         return (enrichedText, llmCalls, llmTokens);
+    }
+
+    /// <summary>Separates the breadcrumb and the synthetic questions (used to embed and search) from the fragment's own text.</summary>
+    public const string OriginalContentMarker = "CONTENIDO ORIGINAL:";
+
+    /// <summary>
+    /// The fragment's own text, without the breadcrumb and the synthetic questions: those help the search find the
+    /// fragment, but are not in the bulletin, so a model that reads them can state them as if they were.
+    /// A text without the marker (not enriched) is returned unchanged.
+    /// </summary>
+    public static string OriginalText(string enrichedText)
+    {
+        var marker = enrichedText.IndexOf(OriginalContentMarker, StringComparison.Ordinal);
+        return marker < 0 ? enrichedText : enrichedText[(marker + OriginalContentMarker.Length)..].TrimStart();
     }
 
     /// <summary>The <c>SUBSECCIÓN</c> segment is only written when the fragment has a sub-section.</summary>

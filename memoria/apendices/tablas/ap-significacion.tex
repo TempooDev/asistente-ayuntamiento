@@ -1,0 +1,86 @@
+\begin{footnotesize}
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}l l r c r r@{}}
+\caption[Diferencias entre la jerárquica y cada variante plana]{Diferencia media por pregunta entre la jerárquica y cada variante plana, con su intervalo de confianza al 95\,\% (\emph{bootstrap} pareado), el valor $p$ de la prueba de permutación pareada exacta (todas las asignaciones de signo de las diferencias no nulas) y el número de preguntas $n$. Las métricas sin juez, sobre las preguntas con respuesta (el dato, solo sobre las que tienen datos comprobables); las de RAGAS, sobre todas las respuestas puntuadas con Claude Sonnet 5.5.}\label{tab:significacion}\\
+\toprule
+\textbf{Métrica} & \textbf{Jerárquica frente a} & \textbf{Diferencia} & \textbf{IC 95\,\%} & \textbf{$p$} & \textbf{$n$} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Métrica} & \textbf{Jerárquica frente a} & \textbf{Diferencia} & \textbf{IC 95\,\%} & \textbf{$p$} & \textbf{$n$} \\
+\midrule
+\endhead
+{\emph{E3, conjunto principal}} & & & & & \\
+hit@1 & Tamaño fijo & $0{,}00$ & [$-0{,}23$;\ 0,23] & 1,000 & 22 \\
+ & Recursiva & $+0{,}14$ & [$-0{,}09$;\ 0,36] & 0,453 & 22 \\
+ & Semántica & $+0{,}05$ & [$-0{,}23$;\ 0,32] & 1,000 & 22 \\
+hit@5 & Tamaño fijo & $+0{,}18$ & [0,05;\ 0,36] & 0,125 & 22 \\
+ & Recursiva & $+0{,}09$ & [0,00;\ 0,23] & 0,500 & 22 \\
+ & Semántica & $+0{,}23$ & [0,00;\ 0,45] & 0,125 & 22 \\
+Abstención indebida & Tamaño fijo & $-0{,}14$ & [$-0{,}32$;\ 0,05] & 0,375 & 22 \\
+ & Recursiva & $0{,}00$ & [$-0{,}14$;\ 0,14] & 1,000 & 22 \\
+ & Semántica & $-0{,}18$ & [$-0{,}41$;\ 0,00] & 0,219 & 22 \\
+Dato en el contexto & Tamaño fijo & $+0{,}32$ & [0,10;\ 0,56] & 0,062 & 13 \\
+ & Recursiva & $+0{,}17$ & [0,00;\ 0,36] & 0,250 & 13 \\
+ & Semántica & $+0{,}32$ & [0,12;\ 0,56] & 0,062 & 13 \\
+Recall de contexto & Tamaño fijo & $+0{,}21$ & [0,08;\ 0,37] & 0,016 & 25 \\
+ & Recursiva & $+0{,}18$ & [0,04;\ 0,34] & 0,062 & 25 \\
+ & Semántica & $+0{,}31$ & [0,14;\ 0,50] & 0,005 & 25 \\
+Fidelidad & Tamaño fijo & $-0{,}10$ & [$-0{,}18$;\ $-0{,}02$] & 0,026 & 25 \\
+ & Recursiva & $-0{,}09$ & [$-0{,}16$;\ 0,00] & 0,049 & 25 \\
+ & Semántica & $-0{,}09$ & [$-0{,}18$;\ 0,01] & 0,082 & 25 \\
+Relevancia & Tamaño fijo & $+0{,}25$ & [0,12;\ 0,39] & $<0{,}001$ & 25 \\
+ & Recursiva & $+0{,}15$ & [0,00;\ 0,30] & 0,057 & 25 \\
+ & Semántica & $+0{,}22$ & [0,05;\ 0,40] & 0,018 & 25 \\
+\midrule
+{\emph{E4, batería variada}} & & & & & \\
+hit@1 & Tamaño fijo & $+0{,}27$ & [0,09;\ 0,45] & 0,022 & 33 \\
+ & Recursiva & $+0{,}24$ & [0,06;\ 0,42] & 0,039 & 33 \\
+ & Semántica & $+0{,}15$ & [$-0{,}06$;\ 0,36] & 0,267 & 33 \\
+hit@5 & Tamaño fijo & $+0{,}30$ & [0,12;\ 0,48] & 0,006 & 33 \\
+ & Recursiva & $+0{,}18$ & [0,03;\ 0,33] & 0,070 & 33 \\
+ & Semántica & $+0{,}18$ & [0,03;\ 0,33] & 0,070 & 33 \\
+Abstención indebida & Tamaño fijo & $-0{,}33$ & [$-0{,}48$;\ $-0{,}18$] & $<0{,}001$ & 33 \\
+ & Recursiva & $-0{,}30$ & [$-0{,}45$;\ $-0{,}15$] & 0,002 & 33 \\
+ & Semántica & $-0{,}36$ & [$-0{,}55$;\ $-0{,}21$] & $<0{,}001$ & 33 \\
+Dato en el contexto & Tamaño fijo & $+0{,}42$ & [0,23;\ 0,60] & $<0{,}001$ & 25 \\
+ & Recursiva & $+0{,}38$ & [0,19;\ 0,56] & $<0{,}001$ & 25 \\
+ & Semántica & $+0{,}40$ & [0,22;\ 0,58] & $<0{,}001$ & 25 \\
+Recall de contexto & Tamaño fijo & $+0{,}32$ & [0,18;\ 0,45] & $<0{,}001$ & 37 \\
+ & Recursiva & $+0{,}29$ & [0,14;\ 0,44] & $<0{,}001$ & 37 \\
+ & Semántica & $+0{,}36$ & [0,20;\ 0,51] & $<0{,}001$ & 37 \\
+Fidelidad & Tamaño fijo & $-0{,}14$ & [$-0{,}23$;\ $-0{,}05$] & 0,004 & 37 \\
+ & Recursiva & $-0{,}16$ & [$-0{,}25$;\ $-0{,}08$] & $<0{,}001$ & 37 \\
+ & Semántica & $-0{,}13$ & [$-0{,}22$;\ $-0{,}04$] & 0,008 & 37 \\
+Relevancia & Tamaño fijo & $+0{,}42$ & [0,28;\ 0,55] & $<0{,}001$ & 37 \\
+ & Recursiva & $+0{,}45$ & [0,31;\ 0,59] & $<0{,}001$ & 37 \\
+ & Semántica & $+0{,}42$ & [0,28;\ 0,56] & $<0{,}001$ & 37 \\
+\midrule
+{\emph{E5, conjunto generado}} & & & & & \\
+hit@1 & Tamaño fijo & $+0{,}15$ & [0,03;\ 0,28] & 0,034 & 72 \\
+ & Recursiva & $+0{,}07$ & [$-0{,}07$;\ 0,21] & 0,448 & 72 \\
+ & Semántica & $+0{,}10$ & [$-0{,}04$;\ 0,24] & 0,227 & 72 \\
+hit@5 & Tamaño fijo & $+0{,}11$ & [0,01;\ 0,21] & 0,057 & 72 \\
+ & Recursiva & $+0{,}12$ & [0,03;\ 0,22] & 0,035 & 72 \\
+ & Semántica & $+0{,}11$ & [0,00;\ 0,22] & 0,077 & 72 \\
+Abstención indebida & Tamaño fijo & $-0{,}10$ & [$-0{,}17$;\ $-0{,}04$] & 0,016 & 72 \\
+ & Recursiva & $-0{,}14$ & [$-0{,}22$;\ $-0{,}07$] & 0,002 & 72 \\
+ & Semántica & $-0{,}15$ & [$-0{,}24$;\ $-0{,}08$] & $<0{,}001$ & 72 \\
+Dato en el contexto & Tamaño fijo & $+0{,}21$ & [0,05;\ 0,43] & 0,062 & 21 \\
+ & Recursiva & $+0{,}24$ & [$-0{,}02$;\ 0,48] & 0,125 & 21 \\
+ & Semántica & $+0{,}29$ & [0,02;\ 0,55] & 0,074 & 21 \\
+Pasaje en el contexto & Tamaño fijo & $+0{,}17$ & [0,06;\ 0,28] & 0,012 & 72 \\
+ & Recursiva & $+0{,}18$ & [0,07;\ 0,29] & 0,008 & 72 \\
+ & Semántica & $+0{,}18$ & [0,06;\ 0,31] & 0,015 & 72 \\
+Recall de contexto & Tamaño fijo & $+0{,}11$ & [0,00;\ 0,21] & 0,064 & 80 \\
+ & Recursiva & $+0{,}19$ & [0,09;\ 0,30] & 0,001 & 80 \\
+ & Semántica & $+0{,}23$ & [0,11;\ 0,34] & $<0{,}001$ & 80 \\
+Fidelidad & Tamaño fijo & $-0{,}12$ & [$-0{,}19$;\ $-0{,}06$] & $<0{,}001$ & 80 \\
+ & Recursiva & $-0{,}13$ & [$-0{,}21$;\ $-0{,}05$] & 0,002 & 80 \\
+ & Semántica & $-0{,}10$ & [$-0{,}17$;\ $-0{,}03$] & 0,003 & 80 \\
+Relevancia & Tamaño fijo & $+0{,}17$ & [0,09;\ 0,25] & $<0{,}001$ & 80 \\
+ & Recursiva & $+0{,}15$ & [0,07;\ 0,23] & $<0{,}001$ & 80 \\
+ & Semántica & $+0{,}21$ & [0,13;\ 0,31] & $<0{,}001$ & 80 \\
+\bottomrule
+\end{longtable}
+\end{footnotesize}

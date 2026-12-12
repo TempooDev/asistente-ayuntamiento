@@ -120,7 +120,7 @@ public class ChatHubStreamErrorTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.Equal(["Respuesta parcial"], chunks);
         Assert.Contains("[INTERNAL]", error.Message);
         Assert.DoesNotContain("hunter2", error.Message);
-        Assert.Equal(["Respuesta parcial\n\n**⚠️ Se ha producido un error interno. Inténtalo de nuevo más tarde.**"], StoredAnswers(sessionId));
+        Assert.Equal(["Respuesta parcial\n\n**⚠️ Se ha producido un error interno. Inténtelo de nuevo más tarde.**"], StoredAnswers(sessionId));
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public class ChatHubStreamErrorTests(ApiFactory factory) : IClassFixture<ApiFact
         Assert.DoesNotContain("hunter2", error.Message);
         // The same text the client shows (partial answer + mapStreamError), so a reload looks the same.
         Assert.Equal(
-            ["Respuesta parcial\n\n**⚠️ El modelo de IA no está disponible en este momento. Inténtalo de nuevo más tarde.**"],
+            ["Respuesta parcial\n\n**⚠️ El modelo de IA no está disponible en este momento. Inténtelo de nuevo más tarde.**"],
             StoredAnswers(sessionId));
     }
 

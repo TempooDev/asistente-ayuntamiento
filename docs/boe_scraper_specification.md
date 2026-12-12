@@ -1,87 +1,81 @@
-# Especificación del Cambio: Módulo de Extracción de Datos del BOE (XML)
+# Especificación: extracción de datos del BOE y del BOJA
 
-## 1. Resumen Ejecutivo
-El presente documento define la arquitectura y especificaciones técnicas para el desarrollo del nuevo módulo de extracción de datos del Boletín Oficial del Estado (BOE). Este componente forma parte del pipeline de ingesta de datos para un sistema de Inteligencia Artificial basado en arquitectura RAG (Retrieval-Augmented Generation). El objetivo principal es descargar, parsear, estructurar y almacenar de forma diaria las publicaciones del BOE consumiendo directamente sus endpoints XML públicos. Esto asegurará la alta fidelidad del texto y una categorización precisa, evitando los problemas comunes derivados del web scraping de HTML o la lectura de PDFs.
+Este documento describe cómo el scraper Go obtiene los boletines. La arquitectura del módulo y su configuración están en `go-scraper-integration.md`, y el contrato de mensajería en `messaging-contract.md`. El proyecto solo cubre el BOE y el BOJA.
+
+## 1. Resumen
+
+El scraper descarga cada día los documentos publicados el día anterior, los convierte en un JSON uniforme (texto más metadatos), los guarda en un almacenamiento compatible con S3 y publica un mensaje por documento en RabbitMQ. El chunking, los embeddings y el índice vectorial los hacen después los *workers* .NET. El BOE se consume **con su API de datos abiertos** para el sumario y con el XML oficial de cada documento; el BOJA, que no tiene un sumario diario equivalente al del BOE, se lee de sus canales Atom, del calendario de su API de datos abiertos y de las páginas de índice de cada número.
 
 ## 2. Alcance
+
 **Incluido:**
-* Consumo diario del endpoint XML del sumario del BOE.
-* Extracción de identificadores únicos de los documentos publicados.
-* Descarga del contenido XML individual de cada documento identificado.
-* Parseo y extracción de metadatos específicos y texto plano completo.
-* Generación de un archivo JSON estructurado de salida (documento + metadatos).
-* Almacenamiento persistente en formato Blob para que posteriormente .NET y Semantic Kernel asuman la carga del *chunking* y los embeddings.
+* Sumario diario del BOE y de cada número del BOJA.
+* Descarga del contenido de cada documento y extracción de título, órgano emisor, fecha y texto completo.
+* JSON de salida y copia del original (XML del BOE).
+* Reglas de filtrado configurables (secciones, departamentos, palabras clave).
 
 **Fuera de alcance:**
-* Extracción mediante scraping de HTML o procesamiento de PDFs.
-* Procesamiento de otros boletines en esta fase inicial (BOJA). El proyecto solo cubre BOE y BOJA.
-* Procesos de Chunking semántico o generación de embeddings (estas tareas se delegan al orquestador .NET con Semantic Kernel en un proceso batch y guardado en pgvector).
+* Web scraping de HTML y lectura de PDF.
+* Otros boletines (BOPM, boletines de otras comunidades).
+* Chunking y embeddings (los hace el worker .NET).
 
-## 3. Diseño de la Solución
-El flujo de trabajo automatizado (mediante un cron job o planificador) seguirá los siguientes pasos:
-1. **Obtención del Sumario:** El servicio de Go realizará una petición HTTP GET al endpoint del sumario utilizando la fecha actual.
-2. **Extracción de IDs:** Mediante un parser XML (ej. `encoding/xml` de Go), se iterará sobre el sumario para extraer todos los identificadores de documentos (ej. `BOE-A-YYYY-XXXXX`).
-3. **Descarga Concurrente (Controlada):** Por cada identificador extraído, se realizará una petición GET al endpoint del documento individual. Se debe implementar concurrencia mediante Goroutines y Channels, limitando el rate de peticiones para no saturar el servidor del BOE.
-4. **Parseo y Limpieza:** El XML descargado se parsea para extraer las etiquetas requeridas y normalizar el contenido del nodo `<texto>`.
-5. **Serialización a JSON:** El texto plano junto con la información global del documento se empaquetarán en una estructura JSON.
-6. **Almacenamiento en Blob Storage:** El JSON final se almacenará en el Blob Storage para que un proceso batch en .NET (Semantic Kernel) se encargue del chunking y de guardarlo en pgvector.
+## 3. Flujo
 
-## 4. Detalles de la API y Endpoints
+1. **Sumario.** Para la fecha pedida, el proveedor devuelve la lista de documentos (`FetchSummary`).
+2. **Filtro.** Las reglas de filtro, que el scraper pide a la API .NET por gRPC, descartan los documentos que no interesan. Si no se pueden obtener, el scraper no descarga nada (falla cerrado).
+3. **Descarga.** Cada documento se descarga con un cliente HTTP compartido que limita la tasa por sitio, reintenta con espera exponencial y para cuando se cancela el contexto.
+4. **Normalización.** Se extrae el texto y se limpian espacios y caracteres de control.
+5. **Almacenamiento.** `json/<fuente>/<id>.json` y el original en `raw-<ext>/<fuente>/<id>.<ext>`. Reescribirlos es seguro: el proceso se puede repetir para una fecha.
+6. **Cola.** Se publica un mensaje persistente, con confirmación, por cada cola de ingesta.
 
-### 4.1. Endpoint de Sumario Diario (Web XML Directo)
-* **Ruta:** `https://www.boe.es/diario_boe/xml.php?id=BOE-S-YYYYMMDD`
-* **Método:** `GET`
-* **Parámetros:** `id` con el formato `BOE-S-YYYYMMDD` (donde YYYYMMDD representa la fecha requerida).
-* **Nota de Arquitectura:** Se utiliza este endpoint web directo en lugar de la API de Datos Abiertos (`/datosabiertos/api/boe/sumario/`) porque garantiza la disponibilidad inmediata (freshness) de los datos publicados en el día, requisito indispensable para el sistema RAG.
-* **Respuesta Esperada:** Documento XML conteniendo el índice del día. Se deberán parsear las etiquetas correspondientes a los identificadores del documento.
+Un solo trabajo se ejecuta a la vez; el planificador diario, la API HTTP y gRPC comparten el cerrojo.
 
-### 4.2. Endpoint de Documento Individual
-* **Ruta:** `https://www.boe.es/diario_boe/xml.php?id={ID}`
-* **Método:** `GET`
-* **Parámetros:** `id` representando el identificador único del documento extraído del sumario.
-* **Respuesta Esperada:** Documento XML estructurado del cual se extraerán, como mínimo, las siguientes etiquetas clave:
-  * `<identificador>`: ID único del documento BOE.
-  * `<titulo>`: Título descriptivo de la disposición.
-  * `<departamento>`: Órgano emisor.
-  * `<fecha_publicacion>`: Fecha de publicación en el boletín.
-  * `<texto>`: Contenido principal (texto a segmentar).
+## 4. BOE
 
-## 5. Modelo de Datos
-La salida del módulo deberá ser un documento JSON con la siguiente estructura exacta por cada documento procesado:
+| Qué | Endpoint |
+|---|---|
+| Sumario del día | `https://www.boe.es/datosabiertos/api/boe/sumario/{YYYYMMDD}` con `Accept: application/json` (API de datos abiertos) |
+| Documento | `https://www.boe.es/diario_boe/xml.php?id={BOE-A-YYYY-NNNNN}` (XML oficial del documento) |
+
+El sumario sale de la API de datos abiertos del BOE; el texto, del XML de cada documento, que es la forma en que el propio BOE lo publica. El XML aporta `<identificador>`, `<titulo>`, `<departamento>`, `<fecha_publicacion>` y `<texto>`; si falta alguna etiqueta, se guarda el documento con lo que hay.
+
+**Condiciones de reutilización.** Los documentos del BOE se reutilizan según su aviso legal (https://www.boe.es/informacion/aviso_legal/): se cita la fuente («Basado en datos de la Agencia Estatal Boletín Oficial del Estado») en cada respuesta que los usa, no se distorsiona el contenido, no se sugiere que el BOE respalde el sistema y se indica que las respuestas son una elaboración propia. Véase la capacidad `ai-transparency`.
+
+## 5. BOJA
+
+El BOJA sí tiene una API en el portal de datos abiertos de la Junta (un volcado anual y una búsqueda por intervalo de fechas, `search_pagination`), pero no un sumario diario equivalente al del BOE, y el scraper solo usa su calendario. Usa:
+
+* los **canales Atom** de las secciones s51–s55 (`BOJA_FEEDS`), que solo describen el último número, y
+* para fechas anteriores, el **calendario** de la API de datos abiertos (`/api/v0/boja/get/calendar?year=<año>`, una consulta al año, guardada), que da el número del boletín de cada día, y solo la **página de índice** de ese número (`/boja/<año>/<número>/`). Los números extraordinarios y los suplementos (400 o más) no se leen. Si el calendario no responde, no llega a la fecha pedida o no coincide con la página, se buscan las páginas de índice con una búsqueda binaria por la fecha de su cabecera.
+
+De la API del portal se descartaron por ahora el volcado anual (unos 346 MB para 2026, regenerado cada noche, demasiado para un proceso que solo necesita el número del día) y la búsqueda por intervalo de fechas (`search_pagination`), que sería una opción para cargas históricas y no se ha migrado.
+
+## 6. Modelo de datos
 
 ```json
 {
   "document_id": "BOE-A-2026-12345",
   "metadata": {
     "source": "BOE",
+    "document_id": "BOE-A-2026-12345",
     "titulo": "Resolución de X de Y...",
     "departamento": "Ministerio de ...",
-    "fecha_publicacion": "2026-07-28"
+    "fecha_publicacion": "20260728"
   },
   "text": "Artículo 1. Objeto y ámbito de aplicación...\n\nArtículo 2..."
 }
 ```
 
-## 6. Consideraciones No Funcionales
-* **Manejo de Errores y Reintentos:** Implementar *Exponential Backoff* para peticiones HTTP fallidas (ej. 500, 503, 429). Los documentos que fallen definitivamente tras un límite de reintentos deben registrarse en un log o cola de errores (Dead Letter Queue) para su revisión y reprocesado manual.
-* **Limpieza de Texto:** El contenido extraído del nodo `<texto>` debe ser procesado para normalizar espacios en blanco, retirar saltos de línea innecesarios o caracteres de control, asegurando que el texto entregado a los embeddings sea de máxima calidad semántica.
-* **Control de Tasa (Rate Limiting):** Aplicar mecanismos limitadores (e.g., `golang.org/x/time/rate`) en el worker pool para no superar un umbral prudente de peticiones por segundo hacia www.boe.es, previniendo bloqueos temporales de IP.
-* **Idempotencia:** La arquitectura debe permitir re-ejecutar el pipeline para una fecha ya procesada sin causar duplicidad de datos en la base vectorial final; los blobs en el storage se sobrescribirán de forma segura o se saltarán si ya existen según la política definida.
-* **Observabilidad:** El scraper debe emitir logs estructurados indicando métricas clave: total de IDs encontrados, número de XMLs procesados con éxito, número de errores, chunks totales generados y el tiempo total de ejecución.
+`fecha_publicacion` es `yyyyMMdd` en el BOE y `yyyy-MM-dd` en el BOJA.
 
-## 7. Criterios de Aceptación
-- [ ] El script/servicio en Go recibe una fecha como parámetro (o toma la fecha actual por defecto) y obtiene el XML del sumario correctamente.
-- [ ] El parseador extrae la lista completa y precisa de identificadores del sumario.
-- [ ] Las peticiones a los XML individuales se realizan de forma concurrente, con manejo de errores activo y rate limiting.
-- [ ] La extracción de los campos `<identificador>`, `<titulo>`, `<departamento>`, `<fecha_publicacion>` y `<texto>` se realiza con éxito, manejando la posibilidad de que alguna etiqueta falte.
-- [ ] El texto del documento es segmentado de manera lógica y semántica (chunking), y los metadatos se inyectan dentro de la estructura de cada fragmento.
-- [ ] La estructura del JSON resultante cumple fielmente con el "Modelo de Datos" estipulado.
-- [ ] Los archivos producidos (XML en crudo y JSON estructurado) son guardados correctamente en la solución de Blob Storage designada.
-- [ ] El proceso puede fallar gracefully ante XMLs corruptos, registrando el error sin detener el flujo general de los demás documentos.
+## 7. Requisitos no funcionales
 
-## 8. Extensibilidad: Integración con BOJA
-Aunque la fase inicial pone foco en el BOE, el diseño del software (mediante interfaces como `BoletinProvider`) debe estar preparado para integrar el BOJA, el otro boletín del alcance del proyecto:
+* **Reintentos.** Espera exponencial con jitter ante 429, 5xx y errores de red; tras agotarlos, el documento se registra como fallido sin detener el resto.
+* **Tasa.** Límite de peticiones por segundo y por sitio, para no saturar el servidor del boletín.
+* **Idempotencia.** Repetir una fecha no duplica datos: los blobs se sobrescriben y la ingesta trabaja por `document_id`.
+* **Observabilidad.** Logs JSON con `trace_id`, trazas y métricas OpenTelemetry (documentos encontrados, procesados, fallidos, duración).
+* **Robustez.** Un XML corrupto se registra y se salta.
 
-* **BOJA (Boletín Oficial de la Junta de Andalucía):** A través del buscador de APIs del portal de Datos Abiertos de la Junta de Andalucía. [Buscador APIs BOJA](https://www.juntadeandalucia.es/datosabiertos/portal/aplicaciones/buscador-apis).
+## 8. Extensibilidad
 
-El módulo de Go deberá estructurarse de tal forma que añadir un nuevo scraper de estas plataformas solo requiera implementar los métodos de obtención y parseo específicos, reutilizando todo el pipeline de *chunking* y almacenamiento en Blobs.
+Un boletín nuevo implica un proveedor con `FetchSummary` y `FetchDocument` (`internal/provider`); el filtrado, el almacenamiento y la cola se reutilizan.

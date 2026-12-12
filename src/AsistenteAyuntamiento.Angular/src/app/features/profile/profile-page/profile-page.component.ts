@@ -150,7 +150,7 @@ export class ProfilePageComponent implements OnInit {
   changePassword(email: string | undefined) {
     if (!email) return;
     this.auth.requestPasswordReset(email).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.toast.success('Se ha enviado un correo para restablecer tu contraseña. Revisa tu bandeja de entrada.'),
+      next: () => this.toast.success('Se ha enviado un correo para restablecer su contraseña. Revise su bandeja de entrada.'),
       error: () => this.toast.error('No se ha podido restablecer la contraseña. Si inicias sesión con Google u otra red social, cámbiala en ese proveedor.'),
     });
   }

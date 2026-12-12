@@ -1,9 +1,11 @@
 // Package boja reads the Boletín Oficial de la Junta de Andalucía: today's bulletin from its Atom feeds and
-// past bulletins by a binary search over the numbered bulletin index pages.
+// past bulletins from the open-data calendar (and, when it cannot answer, a binary search over the numbered
+// bulletin index pages).
 package boja
 
 import (
 	"context"
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"regexp"
@@ -22,9 +24,14 @@ import (
 const (
 	Name           = "BOJA"
 	DefaultBaseURL = "https://www.juntadeandalucia.es"
-	department     = "Junta de Andalucía"
+	// DefaultOpenDataURL hosts the open-data API (its calendar lists the number and date of every bulletin of a year).
+	DefaultOpenDataURL = "https://datos.juntadeandalucia.es"
+	department         = "Junta de Andalucía"
 	// maxBulletinsPerYear bounds the search when the feeds do not reveal the latest number.
 	maxBulletinsPerYear = 300
+	// firstSpecialNumber is where the calendar starts numbering extraordinary bulletins (501, 502...) and
+	// supplements (223701...): only the ordinary bulletins, numbered from 1, are read here.
+	firstSpecialNumber = 400
 )
 
 var tracer = otel.Tracer("go-scraper/boja")
@@ -46,9 +53,20 @@ type Provider struct {
 	defaultFeeds []string
 	now          func() time.Time
 
+	// openDataURL is where the calendar is read from; a custom baseURL (tests, mirrors) serves it too.
+	openDataURL string
+
 	// dates caches the publication date of each bulletin (year -> number -> date); dates never change.
 	mu    sync.Mutex
 	dates map[int]map[int]time.Time
+	// calendars caches the open-data calendar of each year.
+	calendars map[int]*calendar
+}
+
+// calendar is the ordinary bulletins of a year: the numbers published on each day, and the latest day listed.
+type calendar struct {
+	byDate map[string][]int // time.DateOnly -> numbers
+	latest time.Time
 }
 
 // NewProvider uses baseURL for every request ("" means DefaultBaseURL) and defaultFeeds when a call passes none.
@@ -62,7 +80,14 @@ func NewProvider(client *httpx.Client, baseURL string, defaultFeeds []string) *P
 			defaultFeeds = append(defaultFeeds, fmt.Sprintf("%s/boja/distribucion/s%d.xml", baseURL, section))
 		}
 	}
-	return &Provider{client: client, baseURL: baseURL, defaultFeeds: defaultFeeds, now: time.Now, dates: map[int]map[int]time.Time{}}
+	openDataURL := baseURL
+	if baseURL == DefaultBaseURL {
+		openDataURL = DefaultOpenDataURL
+	}
+	return &Provider{
+		client: client, baseURL: baseURL, openDataURL: openDataURL, defaultFeeds: defaultFeeds, now: time.Now,
+		dates: map[int]map[int]time.Time{}, calendars: map[int]*calendar{},
+	}
 }
 
 // NewHTTPClient is the rate-limited client for juntadeandalucia.es (1 request per second).
@@ -73,7 +98,7 @@ func NewHTTPClient() *httpx.Client {
 func (p *Provider) Name() string { return Name }
 
 // FetchSummary lists the documents of the bulletin published on date. The feeds only describe the latest
-// bulletin and carry no date, so they are used for today; other days are found in the index pages.
+// bulletin and carry no date, so they are used for today; other days are found with the calendar and the index pages.
 func (p *Provider) FetchSummary(ctx context.Context, date time.Time, opts provider.Options) ([]provider.DocumentRef, error) {
 	ctx, span := tracer.Start(ctx, "boja.FetchSummary")
 	defer span.End()
@@ -135,8 +160,108 @@ func (p *Provider) latestFromFeeds(ctx context.Context, feeds []string) ([]strin
 	return urls, nil
 }
 
-// searchBulletin binary-searches the bulletin numbers of target's year for the one published on target.
+// searchBulletin finds the bulletin published on target: in the open-data calendar when it answers, and otherwise by
+// a binary search over the bulletin numbers of target's year.
 func (p *Provider) searchBulletin(ctx context.Context, feeds []string, target time.Time) ([]string, error) {
+	if links, answered, err := p.searchCalendar(ctx, target); err != nil {
+		return nil, err
+	} else if answered {
+		return links, nil
+	}
+	return p.searchByNumber(ctx, feeds, target)
+}
+
+// searchCalendar reads the numbers published on target from the year's calendar (one request, cached) and downloads
+// only those index pages. answered is false when the calendar cannot decide (unreachable, not reaching target yet,
+// or disagreeing with the index pages), and the caller falls back to the binary search. A day the calendar covers
+// but lists no bulletin on has none (weekends, holidays).
+func (p *Provider) searchCalendar(ctx context.Context, target time.Time) (links []string, answered bool, err error) {
+	year := target.Year()
+	cal, ok := p.calendarOf(ctx, year, target)
+	if !ok {
+		return nil, false, nil
+	}
+	numbers := cal.byDate[target.Format(time.DateOnly)]
+	if len(numbers) == 0 {
+		return nil, !cal.latest.Before(target), nil
+	}
+	for _, num := range numbers {
+		_, found, err := p.bulletin(ctx, year, num, target)
+		if httpx.IsNotFound(err) {
+			return nil, false, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		links = append(links, found...)
+	}
+	if len(links) == 0 {
+		return nil, false, nil
+	}
+	return unique(links), true, nil
+}
+
+// calendarOf returns the calendar of year, downloading it when it is not cached or a past download stops before
+// target (the current year's calendar grows every day). ok is false when it cannot be read.
+func (p *Provider) calendarOf(ctx context.Context, year int, target time.Time) (cal *calendar, ok bool) {
+	p.mu.Lock()
+	cal = p.calendars[year]
+	p.mu.Unlock()
+	if cal != nil && (!cal.latest.Before(target) || year < p.now().Year()) {
+		return cal, true
+	}
+
+	body, err := p.client.Get(ctx, fmt.Sprintf("%s/api/v0/boja/get/calendar?year=%d", p.openDataURL, year), nil)
+	if err != nil {
+		return nil, false
+	}
+	cal, err = parseCalendar(body)
+	if err != nil {
+		return nil, false
+	}
+	p.mu.Lock()
+	p.calendars[year] = cal
+	p.mu.Unlock()
+	return cal, true
+}
+
+// parseCalendar reads {"columns":[...],"rows":[[238,"11/12/2026"],...]} and keeps the ordinary bulletins (the
+// extraordinary and supplement numbers have other page layouts and are not read).
+func parseCalendar(body []byte) (*calendar, error) {
+	var payload struct {
+		Rows [][]json.RawMessage `json:"rows"`
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return nil, fmt.Errorf("BOJA calendar: %w", err)
+	}
+	cal := &calendar{byDate: map[string][]int{}}
+	for _, row := range payload.Rows {
+		if len(row) < 2 {
+			continue
+		}
+		var num int
+		var text string
+		if json.Unmarshal(row[0], &num) != nil || json.Unmarshal(row[1], &text) != nil {
+			continue
+		}
+		date, err := time.Parse("02/01/2006", text)
+		if err != nil || num <= 0 || num >= firstSpecialNumber {
+			continue
+		}
+		key := date.Format(time.DateOnly)
+		cal.byDate[key] = append(cal.byDate[key], num)
+		if date.After(cal.latest) {
+			cal.latest = date
+		}
+	}
+	if len(cal.byDate) == 0 {
+		return nil, fmt.Errorf("BOJA calendar: no ordinary bulletins")
+	}
+	return cal, nil
+}
+
+// searchByNumber binary-searches the bulletin numbers of target's year for the one published on target.
+func (p *Provider) searchByNumber(ctx context.Context, feeds []string, target time.Time) ([]string, error) {
 	year := target.Year()
 	high := p.latestNumber(ctx, feeds, year)
 

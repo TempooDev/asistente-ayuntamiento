@@ -149,7 +149,7 @@ else
     ollama = ollamaContainer;
 }
 
-var apiService = builder.AddProject<Projects.AsistenteAyuntamiento_ApiService>("apiservice")
+var apiService = builder.AddDotnetProject("apiservice", "../AsistenteAyuntamiento.ApiService/AsistenteAyuntamiento.ApiService.csproj")
     .WithReference(ollama)
     .WithHttpHealthCheck("/health")
     .WithReference(db)
@@ -190,7 +190,7 @@ var webfrontend = builder.AddJavaScriptApp("webfrontend", "../AsistenteAyuntamie
 
 // The SPA is served as static files: it gets no database or storage credentials.
 
-var gateway = builder.AddProject<Projects.AsistenteAyuntamiento_Gateway>("gateway")
+var gateway = builder.AddDotnetProject("gateway", "../AsistenteAyuntamiento.Gateway/AsistenteAyuntamiento.Gateway.csproj")
     .WithExternalHttpEndpoints()
     .WithReference(apiService)
     .WaitFor(apiService)
@@ -227,7 +227,7 @@ foreach (var (name, mode) in new[]
     ("worker-semantic", "SEMANTIC"),
 })
 {
-    var worker = builder.AddProject<Projects.AsistenteAyuntamiento_Worker>(name)
+    var worker = builder.AddDotnetProject(name, "../AsistenteAyuntamiento.Worker/AsistenteAyuntamiento.Worker.csproj")
         // Health endpoints only; each replica gets its own port.
         .WithHttpEndpoint()
         .WithHttpHealthCheck("/health")
@@ -260,7 +260,7 @@ var evaluationArguments = Regex.Split(Regex.Replace(builder.Configuration["Evalu
     .ToArray();
 // The latency report only reads the database: it must not wait for Qdrant or the evaluation model.
 var latencyReportOnly = evaluationArguments.Contains("--latency-report", StringComparer.OrdinalIgnoreCase);
-var evaluation = builder.AddProject<Projects.AsistenteAyuntamiento_Evaluation>("evaluation")
+var evaluation = builder.AddDotnetProject("evaluation", "../AsistenteAyuntamiento.Evaluation/AsistenteAyuntamiento.Evaluation.csproj")
     .WithExplicitStart()
     .WithArgs(evaluationArguments)
     .WithReference(db)
@@ -302,7 +302,7 @@ else
 WithAi(evaluation);
 
 // Stores the newest scored run (after score.py and report.py) for the metrics page; only needs the database.
-builder.AddProject<Projects.AsistenteAyuntamiento_Evaluation>("evaluation-import")
+builder.AddDotnetProject("evaluation-import", "../AsistenteAyuntamiento.Evaluation/AsistenteAyuntamiento.Evaluation.csproj")
     .WithExplicitStart()
     .WithArgs("--import", "latest")
     .WithReference(db)

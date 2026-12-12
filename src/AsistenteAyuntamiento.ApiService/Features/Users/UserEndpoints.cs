@@ -86,7 +86,7 @@ public static class UserEndpoints
 
             return queued
                 ? Results.Accepted()
-                : Results.Problem(detail: "La cola de trabajos está llena. Inténtalo más tarde.", statusCode: StatusCodes.Status503ServiceUnavailable);
+                : Results.Problem(detail: "La cola de trabajos está llena. Inténtelo más tarde.", statusCode: StatusCodes.Status503ServiceUnavailable);
         });
     }
 

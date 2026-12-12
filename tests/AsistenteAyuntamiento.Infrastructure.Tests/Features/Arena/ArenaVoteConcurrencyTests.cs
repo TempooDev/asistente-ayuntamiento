@@ -92,6 +92,13 @@ public sealed class ArenaVoteConcurrencyTests : IAsyncLifetime
         await secondVote.Should().ThrowAsync<ArenaVoteConflictException>();
 
         await using var check = NewContext();
-        (await check.ArenaBattles.AsNoTracking().SingleAsync(b => b.SessionId == sessionId)).Winner.Should().Be(BattleWinner.Alfa);
+        var saved = await check.ArenaBattles.AsNoTracking().SingleAsync(b => b.SessionId == sessionId);
+        saved.Winner.Should().Be(BattleWinner.Alfa);
+        saved.UserId.Should().Be(ArenaBattle.AnonymousUserId, "a vote removes who cast it");
+
+        // Once anonymised, a repeated vote (or anybody else's) is still a conflict, not "not found".
+        await using var later = NewContext();
+        var repeated = () => Service(later).VoteAsync(new ArenaVoteRequest { SessionId = sessionId, Winner = "BETA" }, User);
+        await repeated.Should().ThrowAsync<ArenaVoteConflictException>();
     }
 }

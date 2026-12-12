@@ -11,18 +11,45 @@ public static class SourceCitations
 {
     public const string Heading = "### Fuentes consultadas";
 
-    /// <summary>One line per document, in the given order; an empty string when there is none.</summary>
+    /// <summary>
+    /// Credit the BOE asks for when its data is reused (https://www.boe.es/informacion/aviso_legal/).
+    /// </summary>
+    public const string BoeAttribution = "Basado en datos de la [Agencia Estatal Boletín Oficial del Estado](https://www.boe.es).";
+
+    /// <summary>Names the source of the BOJA documents; the bulletin is published for reuse.</summary>
+    public const string BojaAttribution = "Fuente de los datos: [Boletín Oficial de la Junta de Andalucía](https://www.juntadeandalucia.es/boja).";
+
+    /// <summary>
+    /// One line per document, in the given order, followed by the attribution of each bulletin among them; an empty
+    /// string when there is no document.
+    /// </summary>
     public static string Format(IEnumerable<(string DocumentId, string Title, string Url)> documents)
     {
-        var lines = documents
+        var distinct = documents
             .Where(d => !string.IsNullOrWhiteSpace(d.DocumentId))
             .DistinctBy(d => d.DocumentId)
-            .Select(d => string.IsNullOrWhiteSpace(d.Title) || d.Title == d.DocumentId
-                ? $"- [{d.DocumentId}]({d.Url})"
-                : $"- [{LinkText(d.Title)}]({d.Url}) ({d.DocumentId})")
             .ToList();
+        if (distinct.Count == 0)
+        {
+            return string.Empty;
+        }
 
-        return lines.Count == 0 ? string.Empty : $"\n\n{Heading}\n{string.Join('\n', lines)}";
+        var lines = distinct.Select(d => string.IsNullOrWhiteSpace(d.Title) || d.Title == d.DocumentId
+            ? $"- [{d.DocumentId}]({d.Url})"
+            : $"- [{LinkText(d.Title)}]({d.Url}) ({d.DocumentId})");
+
+        var attributions = new List<string>();
+        if (distinct.Any(d => d.DocumentId.StartsWith("BOE-", StringComparison.OrdinalIgnoreCase)))
+        {
+            attributions.Add(BoeAttribution);
+        }
+        if (distinct.Any(d => d.DocumentId.StartsWith("BOJA-", StringComparison.OrdinalIgnoreCase)))
+        {
+            attributions.Add(BojaAttribution);
+        }
+
+        var text = $"\n\n{Heading}\n{string.Join('\n', lines)}";
+        return attributions.Count == 0 ? text : $"{text}\n\n{string.Join("  \n", attributions)}";
     }
 
     /// <summary>Baseline: the chunks found in <see cref="VectorCollection.DocumentChunks"/>.</summary>

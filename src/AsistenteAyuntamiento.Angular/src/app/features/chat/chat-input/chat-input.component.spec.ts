@@ -60,4 +60,16 @@ describe('ChatInputComponent', () => {
     offline.press();
     expect(offline.sent).toEqual(['hola']);
   });
+
+  it('always shows the AI, non-official, personal-data and retention notice', () => {
+    for (const connection of ['connected', 'disconnected'] as ConnectionState[]) {
+      const { fixture } = setup(connection);
+      const text = (fixture.nativeElement.querySelector('#ai-notice') as HTMLElement).textContent ?? '';
+
+      expect(text).toContain('inteligencia artificial');
+      expect(text).toContain('no oficiales');
+      expect(text).toContain('datos personales');
+      expect(text).toContain('15 días');
+    }
+  });
 });

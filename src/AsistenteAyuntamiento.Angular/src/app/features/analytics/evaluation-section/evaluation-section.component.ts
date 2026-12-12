@@ -94,9 +94,14 @@ export class EvaluationSectionComponent {
     { title: 'Latencia (s)', config: this.groupedBars(LATENCY, undefined, 's') },
   ]);
 
-  /** Faithfulness (solid) and context recall (dashed) of each pipeline, oldest run first. */
+  /**
+   * Faithfulness (solid) and context recall (dashed) of each pipeline, oldest run first. Runs without any RAGAS value
+   * (those compared only with judge-free metrics) are left out: they would only add empty slots to the axis.
+   */
   protected readonly historyChart = computed<ChartConfiguration<'line'> | null>(() => {
-    const runs = [...this.runs()].reverse();
+    const runs = [...this.runs()]
+      .filter(r => r.results.some(p => p.faithfulness !== null || p.contextRecall !== null))
+      .reverse();
     if (runs.length < 2) return null;
     const colors = this.chartTheme.colors();
     const pipelines = [...new Set(runs.flatMap(r => r.results.map(p => p.pipeline)))];

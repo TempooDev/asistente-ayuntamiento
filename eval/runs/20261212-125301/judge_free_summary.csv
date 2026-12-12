@@ -1,0 +1,2 @@
+pipeline,n_answerable,n_with_facts,doc_hit@1,doc_hit@5,doc_mrr,false_abstention,facts_in_retrieved,facts_in_reference_units,facts_in_generation,facts_in_answer,passage_retrieved,passage_in_generation,no_answer_n,no_answer_recognised
+Hierarchical,72,21,0.6111111111111112,0.8611111111111112,0.7268518518518517,0.013888888888888888,0.9285714285714286,0.8809523809523809,0.9285714285714286,0.8809523809523809,0.8472222222222222,0.8611111111111112,8,0.125

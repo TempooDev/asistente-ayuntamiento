@@ -91,7 +91,7 @@ public static class ScraperFilterEndpoints
             {
                 stateService.Finish();
                 return Results.Problem(
-                    detail: "La cola de trabajos en segundo plano está llena. Inténtalo más tarde.",
+                    detail: "La cola de trabajos en segundo plano está llena. Inténtelo más tarde.",
                     statusCode: StatusCodes.Status503ServiceUnavailable);
             }
 

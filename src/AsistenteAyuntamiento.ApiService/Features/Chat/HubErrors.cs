@@ -15,7 +15,7 @@ public static class HubErrors
     public const string AlreadyVoted = "ALREADY_VOTED";
 
     /// <summary>What the client shows for <see cref="Internal"/> (<c>stream-errors.ts</c>).</summary>
-    private const string InternalNotice = "Se ha producido un error interno. Inténtalo de nuevo más tarde.";
+    private const string InternalNotice = "Se ha producido un error interno. Inténtelo de nuevo más tarde.";
 
     /// <summary>
     /// Markdown appended to a partial answer stored after its stream failed: the notice the client appends for the
@@ -28,9 +28,9 @@ public static class HubErrors
     public static string Message(string code) => code switch
     {
         Unauthorized => $"Error [{Unauthorized}]: no se ha podido identificar al usuario.",
-        NotFound => $"Error [{NotFound}]: la conversación no existe o no tienes acceso.",
+        NotFound => $"Error [{NotFound}]: la conversación no existe o no tiene acceso.",
         InvalidRequest => $"Error [{InvalidRequest}]: la solicitud no es válida.",
         AlreadyVoted => $"Error [{AlreadyVoted}]: esta comparación ya tiene un voto.",
-        _ => $"Error [{Internal}]: se ha producido un error interno. Inténtalo de nuevo más tarde.",
+        _ => $"Error [{Internal}]: se ha producido un error interno. Inténtelo de nuevo más tarde.",
     };
 }

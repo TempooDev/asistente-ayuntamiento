@@ -12,6 +12,7 @@ public class TenantIsolationTests
         "src/AsistenteAyuntamiento.Application/Features/Arena/ArenaAnalyticsService.cs",
         "src/AsistenteAyuntamiento.Application/Features/Chat/WinningPipelineSelector.cs",
         "src/AsistenteAyuntamiento.Application/Features/Users/UserProfileService.cs",
+        "src/AsistenteAyuntamiento.Infrastructure/Features/Chat/ChatRetentionWorker.cs",
     ];
 
     [Fact]

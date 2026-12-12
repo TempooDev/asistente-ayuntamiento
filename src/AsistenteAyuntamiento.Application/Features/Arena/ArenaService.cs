@@ -114,13 +114,17 @@ public class ArenaService(
             throw new ArgumentException("Invalid winner value provided.", nameof(request.Winner));
 
         // The tenant query filter scopes the lookup to the current tenant; the UserId predicate to the owner.
+        // An anonymised battle (already voted, or expired) is found too, so that a repeated vote is a conflict.
         var battle = await dbContext.ArenaBattles
-            .FirstOrDefaultAsync(b => b.SessionId == request.SessionId && b.UserId == userId, cancellationToken);
+            .FirstOrDefaultAsync(
+                b => b.SessionId == request.SessionId
+                    && (b.UserId == userId || b.UserId == ArenaBattle.AnonymousUserId),
+                cancellationToken);
         if (battle == null)
             return null;
 
         // Votes are final: a second vote would change the winner and add another answer to the chat.
-        if (battle.Winner != BattleWinner.Pending)
+        if (battle.Winner != BattleWinner.Pending || battle.UserId == ArenaBattle.AnonymousUserId)
             throw new ArenaVoteConflictException(battle.SessionId);
 
         battle.Winner = w;
@@ -128,6 +132,9 @@ public class ArenaService(
         if (Enum.TryParse<EvaluationPreference>(request.PrecisionReason, true, out var p)) battle.PrecisionReason = p;
         // The chat vote sends no comment; never overwrite one with null.
         if (request.OptionalComment is not null) battle.OptionalComment = request.OptionalComment;
+
+        // The vote is final, so the battle no longer needs to know who cast it.
+        battle.UserId = ArenaBattle.AnonymousUserId;
 
         try
         {
