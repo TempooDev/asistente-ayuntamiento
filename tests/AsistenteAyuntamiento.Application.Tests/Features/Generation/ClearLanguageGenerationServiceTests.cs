@@ -2,6 +2,7 @@ using AsistenteAyuntamiento.Application.Features.Chat;
 using AsistenteAyuntamiento.Application.Features.Chat.Pipelines;
 using AsistenteAyuntamiento.Application.Features.Chat.Telemetry;
 using AsistenteAyuntamiento.Application.Features.Generation;
+using AsistenteAyuntamiento.Application.Features.Ingestion;
 using AsistenteAyuntamiento.Application.Features.Retrieval;
 using AsistenteAyuntamiento.Domain.Common.Enums;
 using FluentAssertions;
@@ -267,6 +268,23 @@ public class ClearLanguageGenerationServiceTests
         context.Excerpted.Should().Be(1);
         context.Text.Should().Contain("plazo de diez días").And.Contain("cuantía de 500 euros").And.NotContain(new string('x', 1_000));
     }
+
+    [Fact]
+    public void The_fragments_sent_instead_of_a_parent_carry_no_breadcrumb_or_synthetic_questions()
+    {
+        const string Enriched = "[BOLETÍN: BOE | NORMA: Resolución]\n\nPREGUNTAS SINTÉTICAS:\n¿Cuántos lugares de reciclaje hay?\n\nCONTENIDO ORIGINAL:\nplazo de diez días";
+
+        var context = ClearLanguageGenerationService.BuildContext([Fragment(1, 10, Enriched, 100_000)], maxChars: 1_000);
+
+        context.Excerpted.Should().Be(1);
+        context.Text.Should().Contain("plazo de diez días").And.NotContain("PREGUNTAS SINTÉTICAS").And.NotContain("reciclaje").And.NotContain("[BOLETÍN");
+    }
+
+    [Theory]
+    [InlineData("[BOLETÍN: BOE]\n\nPREGUNTAS SINTÉTICAS:\n¿Plazo?\n\nCONTENIDO ORIGINAL:\ntexto del boletín", "texto del boletín")]
+    [InlineData("texto sin enriquecer", "texto sin enriquecer")]
+    public void OriginalText_keeps_only_the_fragments_own_text(string enriched, string expected) =>
+        FragmentEnrichmentService.OriginalText(enriched).Should().Be(expected);
 
     [Fact]
     public void The_context_never_exceeds_the_budget_and_keeps_the_best_ranked_document()

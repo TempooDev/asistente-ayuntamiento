@@ -4,6 +4,7 @@ using AsistenteAyuntamiento.Application.Common.Prompts;
 using AsistenteAyuntamiento.Application.Features.Chat;
 using AsistenteAyuntamiento.Application.Features.Chat.Pipelines;
 using AsistenteAyuntamiento.Application.Features.Chat.Telemetry;
+using AsistenteAyuntamiento.Application.Features.Ingestion;
 using AsistenteAyuntamiento.Application.Features.Retrieval;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
@@ -262,7 +263,8 @@ public class ClearLanguageGenerationService(
             }
             else
             {
-                var fragments = string.Join("\n[...]\n", parent.Select(r => r.ChunkText).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct());
+                // Only the bulletin's own text: the fragments' breadcrumb and synthetic questions are for the search.
+                var fragments = string.Join("\n[...]\n", parent.Select(r => FragmentEnrichmentService.OriginalText(r.ChunkText)).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct());
                 body = "(Extractos relevantes; el texto completo es demasiado extenso)\n" + fragments;
                 if (body.Length > remaining) body = body[..remaining];
                 excerpted++;

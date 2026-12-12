@@ -106,7 +106,7 @@ Todas las pipelines comparten una interfaz mínima, \texttt{IRagPipeline}, con s
     Enriquecimiento & Ninguno. & Ruta (boletín, organismo, norma y artículo) y preguntas sintéticas generadas con el modelo de ingesta. \\
     Consulta & Las tres últimas preguntas del usuario, sin reescribir. & Expansión con el modelo de ingesta: consulta léxica, consulta semántica y municipio, teniendo en cuenta la conversación. \\
     Búsqueda & Densa en \texttt{document\_chunks}: tres fragmentos con similitud mínima de 0,65 (umbral no calibrado; el estudio del capítulo~\ref{cap:estudio-chunking} usa cinco y sin umbral). & Densa en \texttt{child\_fragments}, filtrada por municipio, y léxica en PostgreSQL, fusionadas con RRF ($k=60$); cinco fragmentos. \\
-    Contexto & Los fragmentos recuperados. & Los documentos padre completos, en orden de relevancia, hasta un presupuesto de 24.000 caracteres; si un padre no cabe en lo que queda, se envían solo sus fragmentos recuperados, recortados al presupuesto. \\
+    Contexto & Los fragmentos recuperados. & Los documentos padre completos, en orden de relevancia, hasta un presupuesto de 24.000 caracteres; si un padre no cabe en lo que queda, se envían solo sus fragmentos recuperados, recortados al presupuesto y sin la ruta ni las preguntas sintéticas del enriquecimiento, que sirven para buscar pero no están en el boletín (en el estudio de fragmentación sí se enviaban, sección~\ref{sec:validez}). \\
     Generación & Modelo del ayuntamiento, con respaldo ante 429. & Modelo de la plataforma, con instrucciones de lenguaje claro. \\
     \bottomrule
   \end{tabularx}
