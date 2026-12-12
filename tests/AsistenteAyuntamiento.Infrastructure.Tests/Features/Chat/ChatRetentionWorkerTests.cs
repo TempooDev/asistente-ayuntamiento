@@ -1,4 +1,6 @@
 using AsistenteAyuntamiento.Application.Common.Interfaces;
+using AsistenteAyuntamiento.Domain.Common.Enums;
+using AsistenteAyuntamiento.Domain.Features.Arena;
 using AsistenteAyuntamiento.Domain.Features.Chat.Entities;
 using AsistenteAyuntamiento.Infrastructure.Data;
 using AsistenteAyuntamiento.Infrastructure.Features.Chat;
@@ -118,6 +120,33 @@ public sealed class ChatRetentionWorkerTests : IAsyncLifetime
         deadLetters.Should().Be(1);
         await using var check = NewContext("org_a");
         (await check.FailedChatMessages.Select(m => m.Content).ToListAsync()).Should().Equal("b");
+    }
+
+    [DockerFact]
+    public async Task Anonymises_arena_battles_that_were_voted_or_have_expired_and_keeps_the_rest()
+    {
+        ArenaBattle Battle(BattleWinner winner, int daysAgo) => new()
+        {
+            TenantId = "org_a", UserId = "auth0|ana", UserQuery = "consulta", LeftResponse = "a", RightResponse = "b",
+            Winner = winner, CreatedAt = Now.AddDays(-daysAgo),
+        };
+        await using (var db = NewContext("org_a"))
+        {
+            db.ArenaBattles.AddRange(
+                Battle(BattleWinner.Alfa, 1),      // voted: anonymised at once
+                Battle(BattleWinner.Pending, 30),  // never voted and expired
+                Battle(BattleWinner.Pending, 2));  // still open: keeps its owner
+            await db.SaveChangesAsync();
+        }
+
+        await CreateWorker().CleanAsync(15, Now, CancellationToken.None);
+
+        await using var check = NewContext("org_a");
+        var battles = await check.ArenaBattles.IgnoreQueryFilters().OrderBy(b => b.CreatedAt).ToListAsync();
+        battles.Select(b => b.UserId).Should().Equal(
+            ArenaBattle.AnonymousUserId, "auth0|ana", ArenaBattle.AnonymousUserId);
+        // Oldest first: expired, still open, voted. Only the user id is removed; the result stays for the analytics.
+        battles.Select(b => b.Winner).Should().Equal(BattleWinner.Pending, BattleWinner.Pending, BattleWinner.Alfa);
     }
 
     [DockerFact]

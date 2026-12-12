@@ -32,7 +32,7 @@ describe('MessageListComponent', () => {
 
     const bubbles: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.chat-bubble'));
 
-    expect(bubbles.map(b => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Tú: ¿Plazo?', 'Asistente: Diez días.']);
+    expect(bubbles.map(b => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Usted: ¿Plazo?', 'Asistente: Diez días.']);
   });
 
   it('shows a single bubble while the answer has not started: the waiting one, not an empty answer', () => {

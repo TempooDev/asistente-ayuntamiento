@@ -69,7 +69,7 @@ Por ser un sistema de inteligencia artificial para Administraciones Públicas, e
   \item[Política de proveedores.] Modelos de código abierto autoalojados o proveedores sin entrenamiento con los datos, como intención de despliegue.
 \end{description}
 
-Quedan fuera de estas medidas las batallas de la Arena, que guardan la pregunta, las dos respuestas y el usuario sin plazo de borrado. No son solo las de los usuarios que votan en la Arena: el sistema copia además una muestra del 40\,\% de las respuestas del chat ordinario para compararlas con la otra \emph{pipeline}, de modo que el aviso del chat advierte de esa muestra. Tampoco se borran las preferencias que se derivan del historial. El plazo de borrado de las batallas y de esas preferencias y la detección automática de datos personales en las consultas son líneas de mejora (sección~\ref{sec:futuras}).
+Las batallas de la Arena guardan la pregunta y las dos respuestas sin plazo de borrado, pero sin el usuario: al votar, y a los 15 días si no se vota, se sustituye su identificador por un valor anónimo, porque el análisis solo necesita el resultado. La pregunta sigue pudiendo contener datos personales. No son solo las de los usuarios que votan en la Arena: el sistema copia además una muestra del 40\,\% de las respuestas del chat ordinario para compararlas con la otra \emph{pipeline}, de modo que el aviso del chat advierte de esa muestra. Tampoco se borran las preferencias que se derivan del historial. El plazo de borrado de la pregunta de las batallas y de esas preferencias y la detección automática de datos personales en las consultas son líneas de mejora (sección~\ref{sec:futuras}).
 
 \section{Casos de uso}
 \label{sec:casos-uso}

@@ -1,4 +1,6 @@
 using AsistenteAyuntamiento.Application.Common.Interfaces;
+using AsistenteAyuntamiento.Domain.Common.Enums;
+using AsistenteAyuntamiento.Domain.Features.Arena;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,7 +11,8 @@ namespace AsistenteAyuntamiento.Infrastructure.Features.Chat;
 
 /// <summary>
 /// Deletes the chat conversations older than <c>Chat:RetentionDays</c> days (default 15), with their messages, and
-/// the dead-letter copies of messages older than that. Runs when the API starts and then every hour.
+/// the dead-letter copies of messages older than that, and removes the user id from the arena battles that were voted
+/// on or have expired. Runs when the API starts and then every hour.
 /// </summary>
 /// <remarks>
 /// A conversation is old when its last message (or, if it has none, its creation) is older than the period, so a
@@ -103,6 +106,19 @@ public class ChatRetentionWorker(
             logger.LogInformation(
                 "Chat retention ({Days} days): deleted {Sessions} conversations and {DeadLetters} dead letters",
                 retentionDays, sessions, deadLetters);
+        }
+
+        // Arena battles stay for the analytics and the pipeline selector, but without the user who started them:
+        // a vote anonymises its battle, and a battle never voted is anonymised when it expires (it can no longer
+        // be voted on, as its conversation is gone).
+        var anonymised = await db.ArenaBattles
+            .IgnoreQueryFilters()
+            .Where(b => b.UserId != ArenaBattle.AnonymousUserId
+                && (b.Winner != BattleWinner.Pending || b.CreatedAt < cutoff))
+            .ExecuteUpdateAsync(s => s.SetProperty(b => b.UserId, ArenaBattle.AnonymousUserId), cancellationToken);
+        if (anonymised > 0)
+        {
+            logger.LogInformation("Chat retention ({Days} days): anonymised {Battles} arena battles", retentionDays, anonymised);
         }
 
         return (sessions, deadLetters);

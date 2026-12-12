@@ -27,7 +27,7 @@ import { DialogFocusDirective } from '../../../shared/ui/dialog-focus.directive'
               <h3 class="text-lg font-semibold text-gray-900 m-0">¿Qué es este Asistente?</h3>
             </div>
             <p class="text-gray-600 leading-relaxed ml-8">
-              Esta herramienta es un asistente inteligente diseñado para ayudarte a consultar documentos oficiales del ayuntamiento, incluyendo boletines como el BOE y el BOJA. Simplemente escribe tu pregunta en el chat y el asistente buscará la información relevante en la base documental. Es un sistema de inteligencia artificial: sus respuestas son informativas y no oficiales, así que conviene comprobarlas en el documento oficial que cita. No escribas datos personales en tus consultas; las conversaciones se conservan {{ retentionDays }} días y después se eliminan.
+              Esta herramienta es un asistente inteligente diseñado para ayudarle a consultar documentos oficiales del ayuntamiento, incluyendo boletines como el BOE y el BOJA. Simplemente escriba su pregunta en el chat y el asistente buscará la información relevante en la base documental. Es un sistema de inteligencia artificial: sus respuestas son informativas y no oficiales, así que conviene comprobarlas en el documento oficial que cita. No escriba datos personales en sus consultas; las conversaciones se conservan {{ retentionDays }} días y después se eliminan.
             </p>
           </section>
 
@@ -37,7 +37,7 @@ import { DialogFocusDirective } from '../../../shared/ui/dialog-focus.directive'
               <h3 class="text-lg font-semibold text-gray-900 m-0">Modo Arena</h3>
             </div>
             <p class="text-gray-600 leading-relaxed ml-8 mb-4">
-              El <strong>Modo Arena</strong> te permite comparar dos modelos de Inteligencia Artificial al mismo tiempo para ayudarnos a evaluar y mejorar las respuestas del asistente.
+              El <strong>Modo Arena</strong> le permite comparar dos modelos de Inteligencia Artificial al mismo tiempo para ayudarnos a evaluar y mejorar las respuestas del asistente.
             </p>
             
             <div class="bg-purple-50 border border-purple-100 rounded-xl p-5 ml-8 shadow-xs">
@@ -47,25 +47,25 @@ import { DialogFocusDirective } from '../../../shared/ui/dialog-focus.directive'
                   <div class="bg-surface-container-lowest p-1 rounded-md shadow-xs shrink-0">
                     <span class="material-symbols-outlined text-purple-600 dark:text-purple-300 text-lg block">toggle_on</span>
                   </div>
-                  <span class="text-gray-700 text-sm leading-tight mt-1">Activa el interruptor de "Modo Arena" en la barra superior de la pantalla.</span>
+                  <span class="text-gray-700 text-sm leading-tight mt-1">Active el interruptor de "Modo Arena" en la barra superior de la pantalla.</span>
                 </li>
                 <li class="flex items-start gap-3">
                   <div class="bg-surface-container-lowest p-1 rounded-md shadow-xs shrink-0">
                     <span class="material-symbols-outlined text-purple-600 dark:text-purple-300 text-lg block">chat</span>
                   </div>
-                  <span class="text-gray-700 text-sm leading-tight mt-1">Haz una pregunta al asistente como lo harías normalmente en cualquier chat.</span>
+                  <span class="text-gray-700 text-sm leading-tight mt-1">Haga una pregunta al asistente como lo haría normalmente en cualquier chat.</span>
                 </li>
                 <li class="flex items-start gap-3">
                   <div class="bg-surface-container-lowest p-1 rounded-md shadow-xs shrink-0">
                     <span class="material-symbols-outlined text-purple-600 dark:text-purple-300 text-lg block">visibility</span>
                   </div>
-                  <span class="text-gray-700 text-sm leading-tight mt-1">Recibirás dos respuestas diferentes, generadas por el <strong>Modelo Alfa</strong> y el <strong>Modelo Beta</strong>.</span>
+                  <span class="text-gray-700 text-sm leading-tight mt-1">Recibirá dos respuestas diferentes, generadas por el <strong>Modelo Alfa</strong> y el <strong>Modelo Beta</strong>.</span>
                 </li>
                 <li class="flex items-start gap-3">
                   <div class="bg-surface-container-lowest p-1 rounded-md shadow-xs shrink-0">
                     <span class="material-symbols-outlined text-purple-600 dark:text-purple-300 text-lg block">thumb_up</span>
                   </div>
-                  <span class="text-gray-700 text-sm leading-tight mt-1">Vota por la mejor respuesta con el botón <strong>"Elegir esta respuesta"</strong> de la burbuja que prefieras, o elige el botón <strong>"Empate"</strong> si ambas son de igual calidad.</span>
+                  <span class="text-gray-700 text-sm leading-tight mt-1">Vote por la mejor respuesta con el botón <strong>"Elegir esta respuesta"</strong> de la burbuja que prefiera, o elija el botón <strong>"Empate"</strong> si ambas son de igual calidad.</span>
                 </li>
               </ul>
             </div>

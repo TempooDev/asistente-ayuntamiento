@@ -31,7 +31,7 @@ export const STICK_TO_BOTTOM_PX = 150;
         <div class="h-full flex flex-col items-center justify-center text-gray-600 max-w-md mx-auto text-center">
           <span class="material-symbols-outlined text-[48px] mb-4 text-gray-300" aria-hidden="true">chat_bubble_outline</span>
           <p class="text-lg font-medium mb-2">¿En qué puedo ayudarte hoy?</p>
-          <p class="text-sm">Selecciona una conversación anterior o escribe un mensaje para comenzar una nueva.</p>
+          <p class="text-sm">Seleccione una conversación anterior o escriba un mensaje para comenzar una nueva.</p>
         </div>
       } @else {
         <div class="chat-container w-full max-w-3xl mx-auto pb-4">
@@ -41,7 +41,7 @@ export const STICK_TO_BOTTOM_PX = 150;
                 @case ('user') {
                   <div class="chat-bubble shadow-xs citizen">
                     <!-- Who says what is otherwise conveyed only by colour and position (WCAG 1.3.1). -->
-                    <span class="sr-only">Tú: </span>
+                    <span class="sr-only">Usted: </span>
                     <p class="whitespace-pre-wrap m-0">{{ msg.text }}</p>
                   </div>
                 }

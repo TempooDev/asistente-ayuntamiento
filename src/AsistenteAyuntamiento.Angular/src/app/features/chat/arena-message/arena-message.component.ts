@@ -11,7 +11,7 @@ import { ArenaMessage, ArenaVote } from '../models/chat.models';
   imports: [MarkdownPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="w-full flex flex-col md:flex-row gap-4 mb-2" role="group" aria-label="Comparación de respuestas: elige la mejor">
+    <div class="w-full flex flex-col md:flex-row gap-4 mb-2" role="group" aria-label="Comparación de respuestas: elija la mejor">
       @for (side of sides; track side.vote) {
         @if (!$first) {
           <div class="flex items-center justify-center shrink-0">

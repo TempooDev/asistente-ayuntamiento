@@ -4,7 +4,7 @@ import { AuthService } from '@auth0/auth0-angular';
 import { AuthFacade } from '../../../core/auth/auth-facade.service';
 import { AUTH_ERROR_CODES, AUTH_ERROR_MESSAGES, AuthErrorCode } from '../../../core/auth/auth-error-codes';
 
-const DEFAULT_MESSAGE = 'Ha ocurrido un error durante el inicio de sesión. Por favor, verifica tu cuenta o contacta al administrador.';
+const DEFAULT_MESSAGE = 'Ha ocurrido un error durante el inicio de sesión. Por favor, verifique su cuenta o contacte con el administrador.';
 
 /** /error?code=… — the code selects a known message; free text from the URL is never shown. */
 @Component({

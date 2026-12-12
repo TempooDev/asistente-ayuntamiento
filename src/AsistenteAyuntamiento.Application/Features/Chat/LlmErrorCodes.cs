@@ -20,8 +20,8 @@ public static class LlmErrorCodes
     /// <summary>The message without its code: the same text the client shows for it (<c>stream-errors.ts</c>).</summary>
     public static string Description(string code) => code switch
     {
-        QuotaExceeded => "Hemos alcanzado el límite de uso del modelo de IA. Inténtalo de nuevo más tarde.",
-        NotConfigured => "El modelo de IA no está configurado. Contacta con el administrador.",
-        _ => "El modelo de IA no está disponible en este momento. Inténtalo de nuevo más tarde.",
+        QuotaExceeded => "Hemos alcanzado el límite de uso del modelo de IA. Inténtelo de nuevo más tarde.",
+        NotConfigured => "El modelo de IA no está configurado. Contacte con el administrador.",
+        _ => "El modelo de IA no está disponible en este momento. Inténtelo de nuevo más tarde.",
     };
 }

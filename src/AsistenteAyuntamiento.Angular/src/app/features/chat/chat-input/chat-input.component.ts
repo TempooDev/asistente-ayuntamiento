@@ -24,7 +24,7 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
           id="chat-message"
           class="gov-input flex-1 min-h-[3.5rem] max-h-48 resize-none shadow-xs"
           rows="2"
-          placeholder="Escribe tu consulta aquí..."
+          placeholder="Escriba su consulta aquí..."
           [value]="text()"
           (input)="text.set(box.value); grow()"
           (keydown.enter)="onEnter($event)"
@@ -47,7 +47,7 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
       }
       <p id="ai-notice" class="text-center mt-2 mb-0 text-xs text-gray-500 max-w-3xl mx-auto">
         Asistente de inteligencia artificial: sus respuestas son informativas y no oficiales; compruébalas en el documento
-        oficial. No escribas datos personales en tus consultas. Las conversaciones se conservan {{ retentionDays }} días, salvo una muestra de consultas que se guarda aparte para comparar respuestas.
+        oficial. No escriba datos personales en sus consultas. Las conversaciones se conservan {{ retentionDays }} días, salvo una muestra de consultas que se guarda aparte para comparar respuestas.
       </p>
     </div>
   `,

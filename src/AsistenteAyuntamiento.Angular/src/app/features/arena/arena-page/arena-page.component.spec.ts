@@ -28,7 +28,7 @@ describe('ArenaPageComponent', () => {
   it('shows why a side failed and offers nothing to vote on', async () => {
     const { page, arena } = await render(new HttpErrorResponse({
       status: 502,
-      error: { title: 'LLM_QUOTA_EXCEEDED', detail: 'Hemos alcanzado el límite de uso del modelo de IA. Inténtalo de nuevo más tarde.' },
+      error: { title: 'LLM_QUOTA_EXCEEDED', detail: 'Hemos alcanzado el límite de uso del modelo de IA. Inténtelo de nuevo más tarde.' },
     }));
 
     expect(page.textContent).toContain('No se ha podido generar una de las respuestas. Hemos alcanzado el límite de uso');

@@ -15,7 +15,14 @@ public class ArenaBattle
     [MaxLength(50)]
     public string TenantId { get; set; } = string.Empty;
 
-    /// <summary>Auth0 <c>sub</c> of the user who started the battle. Only this user can vote on it.</summary>
+    /// <summary>Value of <see cref="UserId"/> once a battle has been anonymised.</summary>
+    public const string AnonymousUserId = "anonymous";
+
+    /// <summary>
+    /// Auth0 <c>sub</c> of the user who started the battle. Only this user can vote on it. It is replaced by
+    /// <see cref="AnonymousUserId"/> when the vote is cast (or, for a battle never voted, when it expires), because
+    /// nothing downstream needs to know who voted what.
+    /// </summary>
     [Required]
     [MaxLength(100)]
     public string UserId { get; set; } = string.Empty;

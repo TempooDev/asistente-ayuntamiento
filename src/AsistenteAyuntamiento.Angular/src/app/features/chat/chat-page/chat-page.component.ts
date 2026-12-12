@@ -30,7 +30,7 @@ export class ChatPageComponent implements OnInit {
   protected readonly showWelcomeGuide = signal(!readFlag(WELCOME_SEEN_KEY));
 
   async ngOnInit(): Promise<void> {
-    await this.run(() => this.store.init(), 'No se han podido cargar tus conversaciones.');
+    await this.run(() => this.store.init(), 'No se han podido cargar sus conversaciones.');
     this.input()?.focus();
   }
 
@@ -64,7 +64,7 @@ export class ChatPageComponent implements OnInit {
   protected async delete(id: string): Promise<void> {
     const confirmed = await this.confirm.ask({
       title: 'Eliminar chat',
-      message: '¿Seguro que quieres eliminar esta conversación? Se borrará todo su historial y no se puede deshacer.',
+      message: '¿Seguro que quiere eliminar esta conversación? Se borrará todo su historial y no se puede deshacer.',
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -79,7 +79,7 @@ export class ChatPageComponent implements OnInit {
   }
 
   protected async vote(event: { messageId: string; winner: ArenaVote }): Promise<void> {
-    await this.run(() => this.store.vote(event.messageId, event.winner), 'No se ha podido registrar tu voto.');
+    await this.run(() => this.store.vote(event.messageId, event.winner), 'No se ha podido registrar su voto.');
   }
 
   protected closeWelcomeGuide(): void {

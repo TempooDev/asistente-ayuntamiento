@@ -92,7 +92,7 @@ Asegúrate de reemplazar las siguientes palabras clave antes de desplegar:
 
 - La API borra las conversaciones (con sus mensajes) cuyo último mensaje tiene más de `Chat__RetentionDays` días; el valor por defecto es **15** y un valor de 0 o negativo desactiva el borrado. El proceso se ejecuta al arrancar y cada hora, y solo registra cuántas conversaciones borra.
 - El aviso del chat muestra ese número leyendo `chatRetentionDays` de `src/environments/environment*.ts`. Si se cambia `Chat__RetentionDays`, hay que cambiar también ese valor y volver a construir la SPA.
-- Las batallas de Arena (pregunta, respuestas y usuario) no entran en este borrado, y el 40 % de las respuestas del chat ordinario se copia a ellas como muestra de comparación (`ShadowTestScheduler`); el aviso del chat lo advierte.
+- Las batallas de Arena (pregunta y respuestas) no entran en este borrado, aunque pierden el usuario (`UserId` pasa a `anonymous`) al votar o a los `Chat__RetentionDays` días si no se vota; y el 40 % de las respuestas del chat ordinario se copia a ellas como muestra de comparación (`ShadowTestScheduler`); el aviso del chat lo advierte.
 
 ### Proveedores de modelos en producción
 

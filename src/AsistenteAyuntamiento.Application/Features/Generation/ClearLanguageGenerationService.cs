@@ -72,7 +72,7 @@ public class ClearLanguageGenerationService(
     {
         var (chatHistory, sources) = BuildChatHistory(userQuery, retrievedContext);
         if (chatHistory == null)
-            return "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a tu consulta.";
+            return "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a su consulta.";
 
         // A model failure is recorded and rethrown: the caller (the Arena page) must not present it as an answer.
         var result = await _chatCompletionService.CompleteMeteredAsync(chatHistory, (_provider, _model), scope, usageMetrics, Settings, cancellationToken, callRecorder);
@@ -89,7 +89,7 @@ public class ClearLanguageGenerationService(
         var (chatHistory, sources) = BuildChatHistory(userQuery, retrievedContext, previousMessages);
         if (chatHistory == null)
         {
-            yield return new StreamingChatMessageContent(AuthorRole.Assistant, "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a tu consulta.");
+            yield return new StreamingChatMessageContent(AuthorRole.Assistant, "Lo siento, no he encontrado información legal o normativa relevante en la base de datos para responder a su consulta.");
             yield break;
         }
 

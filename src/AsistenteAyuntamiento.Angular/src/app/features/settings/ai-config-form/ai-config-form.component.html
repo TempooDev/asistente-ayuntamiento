@@ -8,7 +8,7 @@
           <span class="material-symbols-outlined text-primary" aria-hidden="true">model_training</span>
           <h3 id="model-title" class="font-headline-md text-headline-md text-on-surface">Selección de Modelo</h3>
         </div>
-        <p class="font-body-md text-body-md text-on-surface-variant mb-lg text-sm">Selecciona el modelo base para las consultas.</p>
+        <p class="font-body-md text-body-md text-on-surface-variant mb-lg text-sm">Seleccione el modelo base para las consultas.</p>
 
         <div class="space-y-sm mb-md">
           <label for="ai-provider" class="font-label-md text-label-md text-on-surface">Proveedor</label>
@@ -33,7 +33,7 @@
         <div class="space-y-sm">
           <label for="ai-key" class="font-label-md text-label-md text-on-surface">API Key</label>
           <input id="ai-key" formControlName="apiKey" type="password" autocomplete="off" class="w-full border border-outline-variant rounded-lg bg-surface-container-lowest focus:ring-primary focus:border-primary text-sm p-2"
-                 [placeholder]="hasSavedApiKey() ? '•••••••••••• (Guardada)' : 'Introduce API Key (opcional para local)'" aria-describedby="ai-key-help" />
+                 [placeholder]="hasSavedApiKey() ? '•••••••••••• (Guardada)' : 'Introduzca API Key (opcional para local)'" aria-describedby="ai-key-help" />
           @if (hasSavedApiKey() && !form.controls.apiKey.value) {
             <span id="ai-key-help" class="text-xs text-on-surface-variant">La clave está guardada de forma segura. Ingresa una nueva para sobrescribirla.</span>
           }
