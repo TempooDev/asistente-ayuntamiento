@@ -27,7 +27,7 @@ public class ChatRetentionWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var retentionDays = configuration.GetValue("Chat:RetentionDays", DefaultRetentionDays);
+        var retentionDays = ReadRetentionDays();
         if (retentionDays <= 0)
         {
             logger.LogInformation("Chat retention is disabled (Chat:RetentionDays = {Days})", retentionDays);
@@ -55,6 +55,24 @@ public class ChatRetentionWorker(
         {
             // Application is shutting down gracefully
         }
+    }
+
+    // An unparsable value must not stop the host at startup: fall back to the default and say so.
+    private int ReadRetentionDays()
+    {
+        var raw = configuration["Chat:RetentionDays"];
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return DefaultRetentionDays;
+        }
+
+        if (int.TryParse(raw, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var days))
+        {
+            return days;
+        }
+
+        logger.LogWarning("Chat:RetentionDays is not a whole number; using the default of {Days} days", DefaultRetentionDays);
+        return DefaultRetentionDays;
     }
 
     internal async Task<(int Sessions, int DeadLetters)> CleanAsync(

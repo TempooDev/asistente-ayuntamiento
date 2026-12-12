@@ -181,7 +181,7 @@ SIGNIFICANCE_HEAD = (
 
 def environment(colspec: str, head: str, body: list[str], caption: str, label: str, size: str = "footnotesize",
                 tabcolsep: str = "3pt", stretch: str = "") -> str:
-    """Una tabla ``longtable`` completa, para incluirla con \input fuera de cualquier otro entorno."""
+    """Una tabla ``longtable`` completa, para incluirla con \\input fuera de cualquier otro entorno."""
     return "\n".join(
         [
             rf"\begin{{{size}}}",

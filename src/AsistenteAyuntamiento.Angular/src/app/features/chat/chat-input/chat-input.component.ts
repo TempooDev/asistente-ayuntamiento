@@ -47,7 +47,7 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
       }
       <p id="ai-notice" class="text-center mt-2 mb-0 text-xs text-gray-500 max-w-3xl mx-auto">
         Asistente de inteligencia artificial: sus respuestas son informativas y no oficiales; compruébalas en el documento
-        oficial. No escribas datos personales en tus consultas. Las conversaciones se conservan {{ retentionDays }} días.
+        oficial. No escribas datos personales en tus consultas. Las conversaciones se conservan {{ retentionDays }} días, salvo una muestra de consultas que se guarda aparte para comparar respuestas.
       </p>
     </div>
   `,
