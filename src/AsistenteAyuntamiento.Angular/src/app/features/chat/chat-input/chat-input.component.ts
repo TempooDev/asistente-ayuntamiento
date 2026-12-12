@@ -22,11 +22,11 @@ const CONNECTION_NOTICES: Partial<Record<ConnectionState, string>> = {
         <textarea
           #box
           id="chat-message"
-          class="gov-input flex-1 max-h-32 resize-none shadow-xs"
-          rows="1"
+          class="gov-input flex-1 min-h-[3.5rem] max-h-48 resize-none shadow-xs"
+          rows="2"
           placeholder="Escribe tu consulta aquí..."
           [value]="text()"
-          (input)="text.set(box.value)"
+          (input)="text.set(box.value); grow()"
           (keydown.enter)="onEnter($event)"
           aria-describedby="ai-notice"
           [disabled]="busy()"></textarea>
@@ -78,5 +78,16 @@ export class ChatInputComponent {
     if (!this.canSend()) return;
     this.send.emit(this.text());
     this.text.set('');
+    this.box().nativeElement.value = '';
+    this.grow();
+  }
+
+  /** The box grows with what is typed, up to its maximum height; then it scrolls. */
+  protected grow(): void {
+    const element = this.box().nativeElement;
+    element.style.height = 'auto';
+    if (element.scrollHeight > 0) {
+      element.style.height = `${element.scrollHeight}px`;
+    }
   }
 }
